@@ -147,7 +147,7 @@ export default async function BrowsePage({
           </h1>
           <p className="text-gray-500 text-sm max-w-2xl">
             Browse {filtered.length} {catMeta.label.toLowerCase()} franchise opportunities available in {cityMeta.label} ({cityMeta.region}).
-            Compare investment ranges and connect directly with franchisors.
+            Compare investment ranges and send an enquiry for free.
           </p>
         </div>
       </div>

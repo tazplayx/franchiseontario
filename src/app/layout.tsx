@@ -185,7 +185,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <JsonLd data={websiteSchema} />
         <Header />
         <AdSlotsProvider slots={adSlots}>
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 overflow-x-clip">{children}</main>
         </AdSlotsProvider>
         <Footer />
         <ExitIntentCapture />
