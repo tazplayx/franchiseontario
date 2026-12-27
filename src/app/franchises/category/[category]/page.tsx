@@ -21,11 +21,11 @@ export function generateStaticParams() {
   return getAllCategoryParams()
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const catName = getCategoryBySlug(params.category)
   if (!catName) return {}
   const meta = CATEGORY_META[catName]
-  const count = getFranchisesByCategory(params.category).length
+  const count = (await getFranchisesByCategory(params.category)).length
 
   return {
     title: `${catName} Franchise Opportunities in Ontario | FranchiseOntario.com`,
@@ -46,11 +46,13 @@ export function generateMetadata({ params }: Props): Metadata {
   }
 }
 
-export default function CategoryPage({ params }: Props) {
+export const revalidate = 300
+
+export default async function CategoryPage({ params }: Props) {
   const catName = getCategoryBySlug(params.category)
   if (!catName) notFound()
 
-  const listings = getFranchisesByCategory(params.category)
+  const listings = await getFranchisesByCategory(params.category)
   const meta = CATEGORY_META[catName]
   const catData = categories.find((c) => c.name === catName)
 

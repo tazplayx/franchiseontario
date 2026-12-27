@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://www.franchiseontario.com/pricing' },
   openGraph: {
     title: 'List Your Franchise — Ontario & Canada | FranchiseOntario.com',
-    description: "Free basic listing, Premium at $79/mo, Enterprise at $199/mo. Reach Ontario's most active franchise-buyer audience — Canada-wide brand visibility included.",
+    description: "Free basic listing, Premium at $79/mo, Enterprise at $199/mo. Listed for buyers across Ontario and Canada.",
     url: 'https://www.franchiseontario.com/pricing',
   },
 }
@@ -29,19 +29,14 @@ const plans = [
     badgeClass: 'bg-gray-100 text-gray-600',
     ctaClass: 'bg-gray-800 hover:bg-gray-700 text-white',
     features: [
-      { text: 'Basic franchise profile page', included: true },
-      { text: 'Category listing & searchable', included: true },
-      { text: 'Contact info (phone/email)', included: true },
-      { text: 'Company description (500 chars)', included: true },
-      { text: 'Location & established date', included: true },
-      { text: 'Priority search placement', included: false },
-      { text: 'Photo gallery', included: false },
-      { text: 'Expanded highlights section', included: false },
-      { text: 'Enquiry management dashboard', included: false },
-      { text: 'Analytics & view tracking', included: false },
-      { text: 'VIP badge & verified status', included: false },
-      { text: 'News & press releases', included: false },
-      { text: 'Dedicated account manager', included: false },
+      { text: 'Full listing page with photos, video and fees', included: true },
+      { text: 'Shows up in search and every filter', included: true },
+      { text: 'Told when a buyer enquires', included: true },
+      { text: "Open one buyer's details for $75", included: true },
+      { text: 'Verified badge once you confirm your email', included: true },
+      { text: "Every buyer's details included", included: false },
+      { text: 'Placed above free listings', included: false },
+      { text: 'Named contact and faster support', included: false },
     ],
   },
   {
@@ -58,18 +53,12 @@ const plans = [
     popular: true,
     features: [
       { text: 'Everything in Basic', included: true },
-      { text: 'Priority search placement', included: true },
-      { text: 'Highlighted listing with blue border', included: true },
-      { text: 'Photo gallery (up to 5 photos)', included: true },
-      { text: 'Expanded highlights section', included: true },
-      { text: 'Enquiry management dashboard', included: true },
-      { text: 'Analytics & view tracking', included: true },
-      { text: 'Premium badge', included: true },
-      { text: 'VIP gold badge', included: false },
-      { text: 'News & press releases', included: false },
-      { text: 'Dedicated account manager', included: false },
-      { text: 'Top-of-category placement', included: false },
-      { text: 'Unlimited photos', included: false },
+      { text: "Every buyer's details included, no extra charge", included: true },
+      { text: "Buyer's details emailed to you straight away", included: true },
+      { text: 'Placed above free listings', included: true },
+      { text: 'Premium badge and blue border', included: true },
+      { text: 'Placed above every other listing', included: false },
+      { text: 'Named contact and faster support', included: false },
     ],
   },
   {
@@ -85,18 +74,12 @@ const plans = [
     ctaClass: 'btn-gold',
     features: [
       { text: 'Everything in Premium', included: true },
-      { text: 'Gold VIP badge + verified crown', included: true },
-      { text: 'Top-of-category & top-of-directory', included: true },
-      { text: 'Unlimited photos & media', included: true },
-      { text: 'News & press release distribution', included: true },
+      { text: 'Placed first in the directory and your category', included: true },
+      { text: 'Gold badge and gold border', included: true },
       { text: 'Dedicated account manager', included: true },
-      { text: 'Full analytics dashboard', included: true },
-      { text: 'Gold border on franchise card', included: true },
-      { text: 'Custom franchise profile layout', included: true },
-      { text: 'Multi-location management', included: true },
       { text: 'Priority support (24hr response)', included: true },
       { text: 'Quarterly performance reports', included: true },
-      { text: 'Franchise lead notifications', included: true },
+      { text: 'News & press release distribution', included: true },
     ],
   },
 ]
@@ -138,7 +121,7 @@ const pricingSchema = {
         item: {
           '@type': 'Offer',
           name: 'Premium Listing',
-          description: 'Priority placement, photo gallery, highlights section, analytics, and premium badge. $79/month.',
+          description: 'Priority placement, the details of every buyer who enquires and a premium badge. $79/month.',
           price: '79',
           priceCurrency: 'CAD',
           billingIncrement: 'P1M',
@@ -152,7 +135,7 @@ const pricingSchema = {
         item: {
           '@type': 'Offer',
           name: 'Enterprise Listing',
-          description: 'Top-of-category placement, VIP badge, dedicated account manager, press releases, unlimited photos, and full brand profile. $199/month.',
+          description: 'Top-of-category placement, VIP badge, dedicated account manager and press releases. $199/month.',
           price: '199',
           priceCurrency: 'CAD',
           billingIncrement: 'P1M',
@@ -178,7 +161,7 @@ export default function PricingPage() {
             List Your Franchise in Ontario & Across Canada
           </h1>
           <p className="text-gray-500 text-base md:text-lg max-w-2xl mx-auto">
-            Start free, upgrade as you grow. Join Ontario&apos;s most active franchise discovery platform — reaching investors across Ontario and Canada-wide.
+            Start free, upgrade as you grow. Reach people across Ontario who are comparing franchises.
           </p>
         </div>
       </div>
@@ -243,7 +226,7 @@ export default function PricingPage() {
                 </ul>
 
                 <Link
-                  href="/register"
+                  href={plan.priceNum === 0 ? '/register' : `/register?plan=${plan.id}`}
                   className={`block text-center py-3.5 rounded-xl font-bold text-sm transition-all ${plan.ctaClass}`}
                 >
                   {plan.priceNum === 0 ? 'Start for Free' : `Get ${plan.name}`} →
@@ -265,13 +248,13 @@ export default function PricingPage() {
                 </span>
               </div>
               <p className="text-gray-300 text-sm leading-relaxed mb-6 max-w-2xl">
-                Get maximum visibility with a rotating <strong className="text-white">featured spot on the FranchiseOntario.com homepage</strong>. Your franchise appears in the &ldquo;Featured This Week&rdquo; spotlight section — the highest-traffic area of our site, visible to every visitor before they even search.
+                Get maximum visibility with a rotating <strong className="text-white">featured spot on the FranchiseOntario.com homepage</strong>. Your franchise appears in the &ldquo;Featured This Week&rdquo; spotlight section on the homepage.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
                 {[
                   { icon: '👁️', label: 'Top placement', sub: 'Above all directory listings' },
                   { icon: '🔄', label: 'Rotating weekly', sub: 'Fair exposure for all featured brands' },
-                  { icon: '📊', label: '10,000+ monthly views', sub: 'High-traffic homepage position' },
+                  { icon: '📍', label: 'On the homepage', sub: 'Seen before anyone searches' },
                 ].map((b) => (
                   <div key={b.label} className="bg-white/10 rounded-xl p-4 border border-white/10">
                     <div className="text-xl mb-1.5">{b.icon}</div>
@@ -304,11 +287,11 @@ export default function PricingPage() {
             {[
               {
                 q: 'Can I upgrade or downgrade my plan at any time?',
-                a: 'Yes — you can upgrade, downgrade, or cancel your subscription at any time from your account dashboard. Changes take effect at the next billing cycle.',
+                a: 'Yes — you can upgrade, downgrade, or cancel your subscription at any time from your account dashboard. An upgrade starts right away. If you cancel, your plan runs to the end of the time you paid for.',
               },
               {
                 q: 'What payment methods are accepted?',
-                a: 'We accept all major credit cards (Visa, Mastercard, Amex) as well as PayPal. All billing is in Canadian dollars (CAD).',
+                a: 'We accept all major credit cards (Visa, Mastercard, Amex) through Stripe. All billing is in Canadian dollars (CAD).',
               },
               {
                 q: 'How does the homepage feature rotation work?',
@@ -316,11 +299,11 @@ export default function PricingPage() {
               },
               {
                 q: 'How long does it take for my listing to go live?',
-                a: 'Basic listings are reviewed and live within 24 hours. Premium and Enterprise listings are expedited and typically live within 4 hours after submission.',
+                a: 'A new listing goes live once you confirm your email address. Claiming a page that is already here can take longer if we need to check that you work for the brand.',
               },
               {
                 q: 'What makes Enterprise different from Premium?',
-                a: "Enterprise includes a gold VIP badge, top placement across the entire directory and within your category, press release distribution, a dedicated account manager, and unlimited media. It's the full white-glove experience for established franchise brands.",
+                a: "Enterprise includes a gold VIP badge, first place in the directory and in your category, press release distribution and a dedicated account manager.",
               },
               {
                 q: 'Is there a contract or commitment?',

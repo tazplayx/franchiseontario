@@ -1,67 +1,60 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import JsonLd from '@/components/JsonLd'
-import { franchises, getFranchiseById } from '@/data/franchises'
 import ClientListingBody from '@/components/ClientListingBody'
-import ClientApprovedListingPage from '@/components/ClientApprovedListingPage'
+import { investmentLabel, known } from '@/data/clean'
+import { franchises } from '@/data/franchises'
+import { getListing, getListingCards } from '@/lib/server/listings'
 
 const BASE = 'https://www.franchiseontario.com'
+
+type Props = { params: { id: string } }
+
+export const dynamicParams = true
+export const revalidate = 300
 
 export async function generateStaticParams() {
   return franchises.map((f) => ({ id: f.id }))
 }
 
-export async function generateMetadata({ params }: { params: { id: string } }) {
-  const f = getFranchiseById(params.id)
-  if (!f) return {}
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const f = await getListing(params.id)
+  if (!f) return { title: 'Listing not found', robots: { index: false } }
+  const facts = [
+    known(f.financials.franchiseFee) && `${f.financials.franchiseFee} franchise fee`,
+    known(f.financials.royaltyRate) && `${f.financials.royaltyRate} royalty`,
+    known(investmentLabel(f)) && `total investment ${investmentLabel(f)}`,
+    f.locations > 0 && `${f.locations} Canadian locations`,
+  ].filter(Boolean)
+  const description = facts.length
+    ? `${f.name} franchise details for Ontario buyers: ${facts.join(', ')}. Send an enquiry for free.`
+    : `What to know about the ${f.name} franchise in Ontario, and a free way to send the brand an enquiry.`
+  const title = `${f.name} Franchise: Investment, Fees and Profile`
   return {
-    title: `${f.name} Franchise — Ontario Profile, Investment & Fees`,
-    description: `${f.name} franchise details for Ontario investors: ${f.financials.franchiseFee} franchise fee, ${f.financials.royaltyRate} royalty, ${f.locations}+ locations. Investment range $${(f.financials.investmentMin/1000).toFixed(0)}K–$${(f.financials.investmentMax/1000).toFixed(0)}K.`,
-    keywords: [`${f.name} franchise Ontario`, `${f.name} franchise fee`, `${f.name} investment`, `${f.category} franchise Ontario`, 'franchise opportunity Ontario'],
+    title,
+    description,
     alternates: { canonical: `${BASE}/directory/${f.id}` },
-    openGraph: {
-      title: `${f.name} Franchise — Ontario Investment Profile`,
-      description: `${f.name}: ${f.financials.franchiseFee} franchise fee, ${f.financials.royaltyRate} royalty, ${f.locations}+ locations, avg unit volume ${f.financials.averageUnitVolume}.`,
-      url: `${BASE}/directory/${f.id}`,
-    },
+    openGraph: { title, description, url: `${BASE}/directory/${f.id}` },
   }
 }
 
-// Allow on-demand rendering for IDs not in generateStaticParams (i.e. user-submitted approved listings)
-export const dynamicParams = true
+export default async function FranchiseProfilePage({ params }: Props) {
+  const f = await getListing(params.id)
+  if (!f) notFound()
 
-export default function FranchiseProfilePage({ params }: { params: { id: string } }) {
-  const franchise = getFranchiseById(params.id)
+  const cards = await getListingCards()
+  const related = cards.filter((c) => c.id !== f.id && c.category === f.category).sort((a, b) => a.rank - b.rank).slice(0, 4)
 
-  // Not in the static seed — could be a user-submitted approved listing stored in localStorage.
-  // Delegate to a client component that can read localStorage on mount.
-  if (!franchise) {
-    return <ClientApprovedListingPage id={params.id} />
-  }
-
-  const f = franchise
-
-  const localBusinessSchema = {
+  const organization = {
     '@context': 'https://schema.org',
-    '@type': 'LocalBusiness',
+    '@type': 'Organization',
     '@id': `${BASE}/directory/${f.id}`,
     name: f.name,
     description: f.description,
-    url: f.website,
-    telephone: f.phone,
-    email: f.email,
-    image: `${BASE}/og-image.png`,
-    foundingDate: String(f.established),
-    areaServed: { '@type': 'State', name: 'Ontario', containedInPlace: { '@type': 'Country', name: 'Canada' } },
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: f.rating,
-      reviewCount: f.reviews,
-      bestRating: 5,
-      worstRating: 1,
-    },
+    ...(f.website ? { url: f.website } : {}),
+    ...(f.established > 0 ? { foundingDate: String(f.established) } : {}),
   }
-
-  const breadcrumbSchema = {
+  const breadcrumbs = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
@@ -73,9 +66,9 @@ export default function FranchiseProfilePage({ params }: { params: { id: string 
 
   return (
     <>
-      <JsonLd data={localBusinessSchema} />
-      <JsonLd data={breadcrumbSchema} />
-      <ClientListingBody seed={f} />
+      <JsonLd data={organization} />
+      <JsonLd data={breadcrumbs} />
+      <ClientListingBody listing={f} related={related} />
     </>
   )
 }

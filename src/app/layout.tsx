@@ -6,6 +6,8 @@ import Footer from '@/components/Footer'
 import JsonLd from '@/components/JsonLd'
 import ExitIntentCapture from '@/components/ExitIntentCapture'
 import CompareBar from '@/components/CompareBar'
+import { AdSlotsProvider } from '@/components/AdSlots'
+import { getPublicAdSlots } from '@/lib/server/settings'
 
 const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
 
@@ -25,7 +27,7 @@ export const metadata: Metadata = {
     template: '%s | FranchiseOntario.com',
   },
   description:
-    "Ontario's #1 franchise directory — featuring Ontario-based brands and Canada-wide franchise opportunities. Browse 300+ listings, compare investment ranges, and connect directly with top Canadian franchisors. Free to list.",
+    "Ontario's #1 franchise directory — featuring Ontario-based brands and Canada-wide franchise opportunities. Browse 390+ listings, compare investment ranges, and connect directly with top Canadian franchisors. Free to list.",
   keywords: [
     'franchise Ontario',
     'buy a franchise Ontario',
@@ -69,7 +71,7 @@ export const metadata: Metadata = {
     siteName: 'FranchiseOntario.com',
     title: "FranchiseOntario.com — Ontario-Focused. Canada-Wide Franchise Directory.",
     description:
-      "Ontario's #1 franchise directory. Browse Ontario-based and Canada-wide franchise opportunities — 300+ listings, investment comparisons, and direct franchisor connections.",
+      "Ontario's #1 franchise directory. Browse Ontario-based and Canada-wide franchise opportunities — 390+ listings, investment comparisons, and direct franchisor connections.",
     images: [
       {
         url: `${BASE}/og-image.png`,
@@ -83,7 +85,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: "FranchiseOntario.com — Ontario's #1 Franchise Directory",
     description:
-      "Discover top franchise opportunities in Ontario, Canada. Browse 500+ listings and connect with the best Canadian franchise brands.",
+      "Discover top franchise opportunities in Ontario, Canada. Browse 390+ listings and connect with the best Canadian franchise brands.",
     images: [`${BASE}/og-image.png`],
     creator: '@FranchiseON',
   },
@@ -154,7 +156,8 @@ const websiteSchema = {
   inLanguage: 'en-CA',
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const adSlots = await getPublicAdSlots()
   return (
     <html lang="en-CA">
       <body className="bg-gray-50 text-gray-900 min-h-screen flex flex-col">
@@ -181,7 +184,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <JsonLd data={organizationSchema} />
         <JsonLd data={websiteSchema} />
         <Header />
-        <main className="flex-1">{children}</main>
+        <AdSlotsProvider slots={adSlots}>
+          <main className="flex-1">{children}</main>
+        </AdSlotsProvider>
         <Footer />
         <ExitIntentCapture />
         <CompareBar />

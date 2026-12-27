@@ -4,34 +4,27 @@ import { useState, useEffect, useRef } from 'react'
 import {
   Menu, X, MapPin, Sparkles, LayoutDashboard, LogOut,
   Users, CreditCard, LifeBuoy, FileText, ChevronDown,
-  Shield, ListChecks, Ticket, Building2, BarChart3, UserCog,
+  Shield, ListChecks, Ticket, Building2, BarChart3, UserCog, Megaphone, Heart, Inbox, Mail,
 } from 'lucide-react'
-import { getSession, clearSession, type FranchisorSession } from '@/lib/leads'
+import { brandSession, brandSignOut, type BrandSession } from '@/lib/brand-session'
+import { getWishlistCount } from '@/lib/wishlist'
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [dropdownOpen, setDropdownOpen] = useState(false)
-  const [realSession, setRealSession] = useState<FranchisorSession | null>(null)
-  const [demoLoggedIn, setDemoLoggedIn] = useState(false)
+  const [realSession, setRealSession] = useState<BrandSession | null>(null)
+  const [saved, setSaved] = useState(0)
   const [adminLoggedIn, setAdminLoggedIn] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const check = () => {
-      const isAdmin = localStorage.getItem('fo_admin') === 'authenticated'
-      const session = isAdmin ? null : getSession()
-      const isDemo = !session && !isAdmin && localStorage.getItem('fo_user') === 'authenticated'
-      setRealSession(session)
-      setAdminLoggedIn(isAdmin)
-      setDemoLoggedIn(isDemo)
-    }
-    check()
-    window.addEventListener('focus', check)
-    window.addEventListener('storage', check)
-    return () => {
-      window.removeEventListener('focus', check)
-      window.removeEventListener('storage', check)
-    }
+    const isAdmin = localStorage.getItem('fo_admin') === 'authenticated'
+    setAdminLoggedIn(isAdmin)
+    if (!isAdmin) brandSession().then(setRealSession).catch(() => {})
+    const count = () => setSaved(getWishlistCount())
+    count()
+    window.addEventListener('fo_wishlist_change', count)
+    return () => window.removeEventListener('fo_wishlist_change', count)
   }, [])
 
   useEffect(() => {
@@ -44,31 +37,31 @@ export default function Header() {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
 
-  const handleSignOut = () => {
-    clearSession()
-    localStorage.removeItem('fo_user')
-    void fetch('/api/admin/login', { method: 'DELETE' }); localStorage.removeItem('fo_admin')
-    setRealSession(null)
-    setDemoLoggedIn(false)
-    setAdminLoggedIn(false)
-    setDropdownOpen(false)
-    window.location.href = '/'
+  const handleSignOut = async () => {
+    if (adminLoggedIn) await fetch('/api/admin/login', { method: 'DELETE' }).catch(() => {})
+    await brandSignOut()
+    localStorage.removeItem('fo_admin')
+    window.location.assign('/')
   }
 
-  const isLoggedIn = !!realSession || demoLoggedIn || adminLoggedIn
   const displayName = realSession?.name ?? null
 
   const franchisorItems = [
-    { label: 'My Leads',   href: '/dashboard?tab=leads',   icon: <Users size={13} /> },
+    { label: 'Enquiries',  href: '/dashboard?tab=leads',   icon: <Users size={13} /> },
     { label: 'My Listing', href: '/dashboard?tab=listing', icon: <FileText size={13} /> },
     { label: 'Billing',    href: '/dashboard?tab=billing', icon: <CreditCard size={13} /> },
+    { label: 'Advertising', href: '/dashboard?tab=ads',    icon: <Megaphone size={13} /> },
     { label: 'Support',    href: '/dashboard?tab=support', icon: <LifeBuoy size={13} /> },
   ]
 
   const adminItems = [
     { label: 'Dashboard',          href: '/admin/dashboard',  icon: <LayoutDashboard size={13} /> },
     { label: 'Listings',           href: '/admin/listings',   icon: <ListChecks size={13} /> },
-    { label: 'Franchise Requests', href: '/admin/franchises', icon: <Building2 size={13} /> },
+    { label: 'New listings', href: '/admin/franchises', icon: <Building2 size={13} /> },
+    { label: 'Claims',             href: '/admin/claims',     icon: <Shield size={13} /> },
+    { label: 'Enquiries',          href: '/admin/leads',      icon: <Inbox size={13} /> },
+    { label: 'Brand contacts',     href: '/admin/brands',     icon: <Mail size={13} /> },
+    { label: 'Advertising',        href: '/admin/ads',        icon: <Megaphone size={13} /> },
     { label: 'Users',              href: '/admin/users',      icon: <UserCog size={13} /> },
     { label: 'Support Tickets',    href: '/admin/tickets',    icon: <Ticket size={13} /> },
     { label: 'SEO',                href: '/admin/seo',        icon: <BarChart3 size={13} /> },
@@ -116,6 +109,10 @@ export default function Header() {
 
           {/* CTA area */}
           <div className="hidden lg:flex items-center gap-2">
+            <Link href="/account" aria-label={saved ? `Your saved franchises, ${saved}` : 'Your saved franchises'} className="nav-link relative flex items-center gap-1.5">
+              <Heart size={15} style={{ color: saved ? 'var(--rust)' : 'var(--text-muted)' }} />
+              {saved > 0 && <span className="text-[11px] font-bold">{saved}</span>}
+            </Link>
             {adminLoggedIn ? (
               <div className="relative" ref={dropdownRef}>
                 <button
@@ -194,20 +191,10 @@ export default function Header() {
                   </div>
                 )}
               </div>
-            ) : demoLoggedIn ? (
-              <>
-                <Link href="/dashboard" className="nav-link flex items-center gap-1.5">
-                  <LayoutDashboard size={14} style={{ color: 'var(--rust)' }} />
-                  My Dashboard
-                </Link>
-                <button onClick={handleSignOut} className="nav-link flex items-center gap-1.5">
-                  <LogOut size={14} /> Sign Out
-                </button>
-              </>
             ) : (
               <Link href="/dashboard" className="nav-link flex items-center gap-1.5">
                 <LayoutDashboard size={14} style={{ color: 'var(--text-muted)' }} />
-                Sign In
+                Brand sign in
               </Link>
             )}
 
@@ -226,6 +213,8 @@ export default function Header() {
 
           {/* Mobile hamburger */}
           <button
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
             className="lg:hidden p-2 rounded-lg transition-colors"
             style={{ color: 'var(--text-secondary)' }}
             onClick={() => setMenuOpen(!menuOpen)}
@@ -243,6 +232,7 @@ export default function Header() {
               { href: '/',          label: 'Home' },
               { href: '/directory', label: 'Directory' },
               { href: '/ontario',   label: '🍁 Ontario Cities' },
+              { href: '/account',   label: saved ? `Saved franchises (${saved})` : 'Saved franchises' },
               { href: '/categories',label: 'Categories' },
               { href: '/insights',  label: 'Insights ✨' },
               { href: '/resources', label: 'Buyer Resources' },
@@ -287,9 +277,9 @@ export default function Header() {
                   <LogOut size={15} /> Sign Out
                 </button>
               </>
-            ) : isLoggedIn ? (
+            ) : realSession ? (
               <>
-                {realSession && (
+                {(
                   <div className="px-3 py-2.5 rounded-xl" style={{ background: 'var(--bg-soft)' }}>
                     <p className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{realSession.name}</p>
                     <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>{realSession.email}</p>
@@ -315,7 +305,7 @@ export default function Header() {
                 className="flex items-center gap-2 px-3 py-2.5 text-[14px] font-medium rounded-xl hover:bg-gray-50 transition-colors"
                 style={{ color: 'var(--text-secondary)' }}
                 onClick={() => setMenuOpen(false)}>
-                <LayoutDashboard size={15} style={{ color: 'var(--text-muted)' }} /> Sign In
+                <LayoutDashboard size={15} style={{ color: 'var(--text-muted)' }} /> Brand sign in
               </Link>
             )}
 

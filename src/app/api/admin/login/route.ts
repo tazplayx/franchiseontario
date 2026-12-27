@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createHash, timingSafeEqual } from 'crypto'
+import { allow } from '@/lib/server/rate-limit'
+import { ipHash } from '@/lib/server/security'
 import { ADMIN_COOKIE, ADMIN_SESSION_MS, createAdminToken } from '@/lib/admin-session'
 
 export const dynamic = 'force-dynamic'
@@ -16,6 +18,9 @@ export async function POST(req: NextRequest) {
   const adminPassword = process.env.ADMIN_PASSWORD
   if (!adminEmail || !adminPassword || !process.env.ADMIN_SESSION_SECRET) {
     return NextResponse.json({ error: 'Admin login is not configured.' }, { status: 503 })
+  }
+  if (!(await allow(`admin-login:${ipHash(req)}`, 8, 15)) || !(await allow('admin-login', 40, 15))) {
+    return NextResponse.json({ error: 'Too many tries. Please wait 15 minutes.' }, { status: 429 })
   }
   const { email = '', password = '' } = (await req.json().catch(() => ({}))) as { email?: string; password?: string }
   const ok = same(email.trim().toLowerCase(), adminEmail.toLowerCase()) && same(password, adminPassword)

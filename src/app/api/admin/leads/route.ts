@@ -1,79 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { sbDelete, sbSelect, sbUpdate, supabaseConfigured } from '@/lib/supabase-server'
+import { requireAdmin } from '@/lib/server/admin'
 
 export const dynamic = 'force-dynamic'
 
-const supabaseUrl = () => process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY!
+const STATUSES = ['new', 'contacted', 'qualified', 'meeting_scheduled', 'proposal_sent', 'closed_won', 'closed_lost']
 
-function headers() {
-  return {
-    'Content-Type': 'application/json',
-    'apikey': supabaseKey(),
-    'Authorization': `Bearer ${supabaseKey()}`,
-  }
-}
-
-// GET /api/admin/leads — fetch all leads ordered by submitted_at desc
-export async function GET() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) {
-    console.error('[AdminLeads] Missing env — url set:', !!url, 'key set:', !!key)
-    return NextResponse.json({ error: 'Database not configured' }, { status: 500 })
-  }
-  const res = await fetch(
-    `${supabaseUrl()}/rest/v1/leads?select=*&order=submitted_at.desc`,
-    { headers: headers() }
-  ).catch((err) => { console.error('[AdminLeads] Fetch threw:', err?.message); return null })
-  if (!res || !res.ok) {
-    const detail = res ? `${res.status} ${await res.text().catch(() => '')}` : 'network error'
-    console.error('[AdminLeads] Supabase error:', detail)
+export async function GET(req: NextRequest) {
+  const denied = await requireAdmin(req)
+  if (denied) return denied
+  try {
+    if (!supabaseConfigured()) return NextResponse.json({ error: 'Database not configured' }, { status: 500 })
+    const rows = await sbSelect<Record<string, unknown>>('leads', 'select=*&order=submitted_at.desc')
+    return NextResponse.json(rows.map((r) => ({
+      id: r.id, franchiseId: r.franchise_id, franchiseName: r.franchise_name, name: r.name, email: r.email,
+      phone: r.phone ?? '', city: r.city ?? '', investmentBudget: r.investment_budget, timeline: r.timeline ?? '', message: r.message ?? '',
+      status: r.status ?? 'new', read: r.read ?? false, submittedAt: r.submitted_at,
+      brandStatus: r.brand_status ?? '', brandNotifiedAt: r.brand_notified_at ?? null, unlockedAt: r.unlocked_at ?? null,
+    })))
+  } catch (err) {
+    console.error('[admin/leads GET]', err)
     return NextResponse.json({ error: 'Failed to fetch leads' }, { status: 500 })
   }
-  const rows = await res.json() as Record<string, unknown>[]
-  // Map snake_case → camelCase for the frontend
-  const leads = rows.map((r) => ({
-    id: r.id,
-    franchiseId: r.franchise_id,
-    franchiseName: r.franchise_name,
-    name: r.name,
-    email: r.email,
-    phone: r.phone ?? '',
-    city: r.city ?? '',
-    investmentBudget: r.investment_budget,
-    message: r.message ?? '',
-    status: r.status ?? 'new',
-    read: r.read ?? false,
-    submittedAt: r.submitted_at,
-  }))
-  return NextResponse.json(leads)
 }
 
-// PATCH /api/admin/leads?id=xxx — update status
 export async function PATCH(req: NextRequest) {
-  const id = req.nextUrl.searchParams.get('id')
-  if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
-  const { status } = await req.json() as { status: string }
-  const res = await fetch(
-    `${supabaseUrl()}/rest/v1/leads?id=eq.${encodeURIComponent(id)}`,
-    {
-      method: 'PATCH',
-      headers: { ...headers(), 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ status, read: true }),
-    }
-  )
-  if (!res.ok) return NextResponse.json({ error: 'Update failed' }, { status: 500 })
-  return NextResponse.json({ ok: true })
+  const denied = await requireAdmin(req)
+  if (denied) return denied
+  try {
+    const id = req.nextUrl.searchParams.get('id')
+    const { status } = (await req.json().catch(() => ({}))) as { status?: string }
+    if (!id || !status || !STATUSES.includes(status)) return NextResponse.json({ error: 'Missing id or status' }, { status: 400 })
+    await sbUpdate('leads', `id=eq.${encodeURIComponent(id)}`, { status })
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    console.error('[admin/leads PATCH]', err)
+    return NextResponse.json({ error: 'Update failed' }, { status: 500 })
+  }
 }
 
-// DELETE /api/admin/leads?id=xxx — delete a lead
 export async function DELETE(req: NextRequest) {
-  const id = req.nextUrl.searchParams.get('id')
-  if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
-  const res = await fetch(
-    `${supabaseUrl()}/rest/v1/leads?id=eq.${encodeURIComponent(id)}`,
-    { method: 'DELETE', headers: headers() }
-  )
-  if (!res.ok) return NextResponse.json({ error: 'Delete failed' }, { status: 500 })
-  return NextResponse.json({ ok: true })
+  const denied = await requireAdmin(req)
+  if (denied) return denied
+  try {
+    const id = req.nextUrl.searchParams.get('id')
+    if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
+    await sbDelete('leads', `id=eq.${encodeURIComponent(id)}`)
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    console.error('[admin/leads DELETE]', err)
+    return NextResponse.json({ error: 'Delete failed' }, { status: 500 })
+  }
 }

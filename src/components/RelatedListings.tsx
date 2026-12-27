@@ -1,20 +1,9 @@
-'use client'
-import { useMemo } from 'react'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
-import { franchises, type Franchise } from '@/data/franchises'
+import { investmentShort } from '@/data/clean'
+import type { Franchise } from '@/data/franchises'
 
-interface Props {
-  franchise: Franchise
-}
-
-export default function RelatedListings({ franchise }: Props) {
-  const related = useMemo(() => {
-    return franchises
-      .filter((f) => f.id !== franchise.id && f.category === franchise.category)
-      .slice(0, 4)
-  }, [franchise])
-
+export default function RelatedListings({ franchise, related }: { franchise: Franchise; related: Franchise[] }) {
   if (related.length === 0) return null
 
   return (
@@ -47,7 +36,7 @@ export default function RelatedListings({ franchise }: Props) {
               {f.name}
             </p>
             {f.financials?.investmentMin > 0 && (
-              <p className="text-[11px] text-gray-400 mt-1">${(f.financials.investmentMin / 1000).toFixed(0)}K+</p>
+              <p className="text-[11px] text-gray-400 mt-1">{investmentShort(f)}</p>
             )}
           </Link>
         ))}

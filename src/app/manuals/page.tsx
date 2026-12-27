@@ -3,7 +3,7 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { BookOpen, Lock, Download, Clock, FileText, Search, ChevronRight, Star, X } from 'lucide-react'
 import { MANUALS, CATEGORIES, type ManualCategory } from '@/data/manuals/index'
-import { getSession } from '@/lib/leads'
+import { useBrandSession } from '@/lib/brand-session'
 
 const CATEGORY_COLORS: Record<ManualCategory, string> = {
   'Getting Started':    'bg-blue-50 text-blue-700 border-blue-200',
@@ -16,7 +16,7 @@ const CATEGORY_COLORS: Record<ManualCategory, string> = {
 }
 
 export default function ManualsPage() {
-  const session = typeof window !== 'undefined' ? getSession() : null
+  const session = useBrandSession()
   const tier = session?.tier ?? null
   const isPaid = tier === 'premium' || tier === 'enterprise'
 

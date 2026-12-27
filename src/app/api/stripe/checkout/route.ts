@@ -1,105 +1,67 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type Stripe from 'stripe'
+import { getActiveAccount } from '@/lib/franchisor-account'
 import { getStripe, PLANS, type PlanKey } from '@/lib/stripe'
+import { accountSubscriptions, isLiveStatus } from '@/lib/server/billing'
+import { siteUrl } from '@/lib/server/mailer'
 
 export const dynamic = 'force-dynamic'
 
+/**
+ * Starts a plan. Who pays and for which franchise comes from the signed-in account.
+ * Someone who already has a monthly plan changes that plan, so they are never billed for two.
+ */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
-    const {
-      plan,
-      addFeatureSpotlight,
-      franchiseName,
-      email,
-      contactName,
-      isUpgrade,
-      franchiseId,
-    }: {
-      plan: PlanKey
-      addFeatureSpotlight?: boolean
-      franchiseName?: string
-      email?: string
-      contactName?: string
-      isUpgrade?: boolean
-      franchiseId?: string
-    } = body
+    const account = await getActiveAccount(req)
+    if (!account) return NextResponse.json({ error: 'Sign in with a confirmed account to choose a plan.' }, { status: 401 })
+    const { plan } = (await req.json().catch(() => ({}))) as { plan?: PlanKey }
+    const config = plan && Object.prototype.hasOwnProperty.call(PLANS, plan) ? PLANS[plan] : null
+    if (!plan || !config) return NextResponse.json({ error: 'Choose a plan.' }, { status: 400 })
+    if (!config.priceId) return NextResponse.json({ error: 'This plan can\'t be bought right now.' }, { status: 503 })
 
-    const planConfig = PLANS[plan]
-    if (!planConfig) {
-      return NextResponse.json({ error: 'Invalid plan' }, { status: 400 })
+    const stripe = getStripe()
+    const mine = (await accountSubscriptions(account)).filter((s) => isLiveStatus(s.status))
+    if (mine.some((s) => s.plan === plan)) return NextResponse.json({ error: `You already have ${config.name}.` }, { status: 409 })
+
+    const current = plan === 'feature_spotlight' ? undefined : mine.find((s) => s.plan === 'premium' || s.plan === 'enterprise')
+    if (current?.customer_id) {
+      const sub = await stripe.subscriptions.retrieve(current.id)
+      const session = await stripe.billingPortal.sessions.create({
+        customer: current.customer_id,
+        return_url: `${siteUrl()}/dashboard?tab=billing`,
+        flow_data: {
+          type: 'subscription_update_confirm',
+          subscription_update_confirm: { subscription: sub.id, items: [{ id: sub.items.data[0].id, price: config.priceId, quantity: 1 }] },
+          after_completion: { type: 'redirect', redirect: { return_url: `${siteUrl()}/dashboard?tab=billing&upgrade_success=true` } },
+        },
+      })
+      return NextResponse.json({ url: session.url })
     }
 
-    // Stripe cannot put a weekly price and a monthly price on one subscription.
-    // The Homepage Spotlight is therefore purchased on its own.
-    if (addFeatureSpotlight && plan !== 'feature_spotlight') {
-      return NextResponse.json(
-        { error: 'The Homepage Spotlight is billed weekly and must be purchased separately from a monthly plan.' },
-        { status: 400 },
-      )
+    const customer = mine.find((s) => s.customer_id)?.customer_id
+    const taxed = process.env.STRIPE_TAX_ENABLED === 'true'
+    const metadata = {
+      plan, franchiseId: account.franchise_id, franchiseName: account.franchise_name,
+      contactName: account.name, contactEmail: account.email,
     }
-
-    const lineItems: { price: string; quantity: number }[] = [
-      { price: planConfig.priceId, quantity: 1 },
-    ]
-
-
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://www.franchiseontario.com'
-
-    const session = await getStripe().checkout.sessions.create({
+    const params: Stripe.Checkout.SessionCreateParams = {
       mode: 'subscription',
       payment_method_types: ['card'],
-      line_items: lineItems,
-
-      // Success/cancel redirects — upgrades return to dashboard, new signups to register/success
-      success_url: isUpgrade
-        ? `${baseUrl}/dashboard?upgrade_success=true&new_tier=${plan}`
-        : `${baseUrl}/register/success?plan=paid&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: isUpgrade
-        ? `${baseUrl}/dashboard?upgrade_cancelled=true`
-        : `${baseUrl}/register?cancelled=true`,
-
-      // Pre-fill customer info if provided
-      customer_email: email || undefined,
-
-      // Collect billing address (required for tax calculation)
+      line_items: [{ price: config.priceId, quantity: 1 }],
+      success_url: `${siteUrl()}/dashboard?tab=billing&upgrade_success=true`,
+      cancel_url: `${siteUrl()}/dashboard?tab=billing&upgrade_cancelled=true`,
+      ...(customer ? { customer, ...(taxed ? { customer_update: { address: 'auto' as const } } : {}) } : { customer_email: account.email }),
       billing_address_collection: 'required',
-
-      // Automatically calculate + add Ontario HST/GST at checkout.
-      // Gated behind STRIPE_TAX_ENABLED so checkout never breaks: enabling
-      // automatic_tax before Stripe Tax is turned on in the Dashboard
-      // (Settings → Tax, with the Ontario registration) makes session
-      // creation fail. Once Stripe Tax is configured, set the env var to
-      // 'true' and HST/GST is collected automatically.
-      automatic_tax: { enabled: process.env.STRIPE_TAX_ENABLED === 'true' },
-
-      // Metadata attached to the Checkout Session and carried to webhooks
-      metadata: {
-        plan,
-        franchiseName: franchiseName ?? '',
-        contactName: contactName ?? '',
-        addFeatureSpotlight: addFeatureSpotlight ? 'true' : 'false',
-        isUpgrade: isUpgrade ? 'true' : 'false',
-        franchiseId: franchiseId ?? '',
-      },
-
-      // Also attach to the subscription itself for webhook lookups
-      subscription_data: {
-        metadata: {
-          plan,
-          franchiseName: franchiseName ?? '',
-          contactName: contactName ?? '',
-          contactEmail: email ?? '',
-          franchiseId: franchiseId ?? '',
-        },
-      },
-    })
-
+      // Switch on only after Stripe Tax is set up in Stripe, or checkout stops working
+      automatic_tax: { enabled: taxed },
+      metadata,
+      subscription_data: { metadata },
+    }
+    const session = await stripe.checkout.sessions.create(params)
     return NextResponse.json({ url: session.url })
   } catch (err) {
-    console.error('[Stripe Checkout] Error:', err)
-    return NextResponse.json(
-      { error: 'Failed to create checkout session' },
-      { status: 500 }
-    )
+    console.error('[checkout]', err)
+    return NextResponse.json({ error: 'We couldn\'t open the payment page. Nothing was charged. Please try again.' }, { status: 500 })
   }
 }

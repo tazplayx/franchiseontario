@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { MapPin, TrendingUp, Users, ArrowRight, ChevronRight, Building2 } from 'lucide-react'
 import JsonLd from '@/components/JsonLd'
-import { franchises, categories } from '@/data/franchises'
+import { categories } from '@/data/categories'
+import { getListingCards } from '@/lib/server/listings'
+import { investmentLabel, known, locationsLabel, ASK } from '@/data/clean'
 import { getCategorySlug } from '@/lib/seo/queries'
 
 const BASE = 'https://www.franchiseontario.com'
@@ -262,7 +264,10 @@ export async function generateMetadata({ params }: { params: { city: string } })
   }
 }
 
-export default function CityPage({ params }: { params: { city: string } }) {
+export const revalidate = 300
+
+export default async function CityPage({ params }: { params: { city: string } }) {
+  const franchises = (await getListingCards()).sort((a, b) => a.rank - b.rank)
   const city = cityData[params.city]
   if (!city) notFound()
 
@@ -389,16 +394,16 @@ export default function CityPage({ params }: { params: { city: string } }) {
                     </div>
                     <div className="grid grid-cols-2 gap-2 mb-3">
                       <div className="bg-gray-50 rounded-lg p-2 text-center">
-                        <div className="text-xs font-bold text-gray-900">${(f.financials.investmentMin/1000).toFixed(0)}K–${(f.financials.investmentMax/1000).toFixed(0)}K</div>
+                        <div className="text-xs font-bold text-gray-900">{investmentLabel(f)}</div>
                         <div className="text-[10px] text-gray-400">Investment</div>
                       </div>
                       <div className="bg-gray-50 rounded-lg p-2 text-center">
-                        <div className="text-xs font-bold text-gray-900">{f.financials.royaltyRate} royalty</div>
+                        <div className="text-xs font-bold text-gray-900">{known(f.financials.royaltyRate) ? `${f.financials.royaltyRate} royalty` : ASK}</div>
                         <div className="text-[10px] text-gray-400">Ongoing Fee</div>
                       </div>
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-gray-500">{f.locations}+ Ontario locations</span>
+                      <span className="text-gray-500">{f.locations > 0 ? `${locationsLabel(f.locations)} in Canada` : 'Locations: ask the brand'}</span>
                       <span className="text-red-600 font-semibold group-hover:underline">View Profile →</span>
                     </div>
                   </Link>

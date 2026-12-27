@@ -1,21 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sbSelect, supabaseConfigured } from '@/lib/supabase-server'
-import { getFranchisorAccount, includesLeadAccess, LEAD_PRICE_CENTS } from '@/lib/franchisor-account'
+import { getActiveAccount, includesLeadAccess, LEAD_PRICE_CENTS } from '@/lib/franchisor-account'
 
 export const dynamic = 'force-dynamic'
 
 interface LeadRow {
   id: string; franchise_id: string; franchise_name: string; name: string; email: string
   phone: string | null; city: string | null; investment_budget: string | null; message: string | null
-  status: string | null; read: boolean | null; submitted_at: string; unlocked_at: string | null; unlocked_by: string | null
+  timeline: string | null; status: string | null; read: boolean | null; submitted_at: string; unlocked_at: string | null; unlocked_by: string | null
 }
 
 /** Leads for the signed-in franchisor. Contact details are only included once unlocked (or with a membership). */
 export async function GET(req: NextRequest) {
   try {
     if (!supabaseConfigured()) return NextResponse.json({ error: 'Database not configured' }, { status: 500 })
-    const account = await getFranchisorAccount(req)
-    if (!account) return NextResponse.json({ error: 'Please sign in to view your leads.' }, { status: 401 })
+    const account = await getActiveAccount(req)
+    if (!account) return NextResponse.json({ error: 'Sign in with a confirmed account to see your enquiries.' }, { status: 401 })
 
     const rows = await sbSelect<LeadRow>(
       'leads',
@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
         submittedAt: r.submitted_at,
         city: r.city ?? '',
         investmentBudget: r.investment_budget ?? '',
+        timeline: r.timeline ?? '',
         status: r.status ?? 'new',
         read: !!r.read,
         unlocked,

@@ -1,4 +1,6 @@
 'use client'
+
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { X, Download, CheckCircle } from 'lucide-react'
 
@@ -9,7 +11,7 @@ const SUPPRESS_DAYS = 7
 export default function ExitIntentCapture() {
   const [show, setShow] = useState(false)
   const [email, setEmail] = useState('')
-  const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle')
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
 
   useEffect(() => {
     const suppressed = localStorage.getItem(SUPPRESS_KEY)
@@ -57,14 +59,14 @@ export default function ExitIntentCapture() {
     e.preventDefault()
     if (!email) return
     setStatus('loading')
-    await fetch('/api/newsletter', {
+    const res = await fetch('/api/newsletter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, source: 'exit-intent' }),
-    }).catch(() => {})
+    }).catch(() => null)
+    if (!res?.ok) { setStatus('error'); return }
     setStatus('done')
     localStorage.setItem(SUPPRESS_KEY, String(Date.now()))
-    setTimeout(dismiss, 3000)
   }
 
   if (!show) return null
@@ -92,6 +94,7 @@ export default function ExitIntentCapture() {
 
         <button
           onClick={dismiss}
+          aria-label="Close"
           className="absolute top-4 right-4 text-white/60 hover:text-white transition-colors"
         >
           <X size={18} />
@@ -101,8 +104,9 @@ export default function ExitIntentCapture() {
           {status === 'done' ? (
             <div className="text-center py-4">
               <CheckCircle className="mx-auto mb-3 text-green-500" size={36} />
-              <p className="font-bold text-gray-900">You're on the list!</p>
-              <p className="text-sm text-gray-500 mt-1">We'll send your checklist + our weekly Ontario franchise newsletter.</p>
+              <p className="font-bold text-gray-900">You&apos;re on the list</p>
+              <p className="text-sm text-gray-500 mt-1">Your checklist is ready now.</p>
+              <Link href="/resources#checklist" onClick={dismiss} className="inline-block mt-4 px-5 py-2.5 rounded-xl font-bold text-white text-sm" style={{ background: 'var(--rust)' }}>Open the checklist</Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3">
@@ -121,10 +125,11 @@ export default function ExitIntentCapture() {
                 style={{ background: 'var(--rust)' }}
               >
                 <Download size={15} />
-                {status === 'loading' ? 'Sending…' : 'Send me the checklist'}
+                {status === 'loading' ? 'Sending…' : 'Get the checklist'}
               </button>
-              <p className="text-center text-[11px] text-gray-400">
-                No spam. Unsubscribe anytime. Also sends our free weekly Ontario franchise digest.
+              {status === 'error' && <p role="alert" className="text-center text-xs text-red-600">That didn&apos;t work. Please check the address and try again.</p>}
+              <p className="text-center text-[11px] text-gray-500">
+                This also signs you up for our Ontario franchise newsletter. You can unsubscribe at any time.
               </p>
             </form>
           )}

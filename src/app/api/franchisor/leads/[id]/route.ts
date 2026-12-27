@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sbSelect, sbUpdate, supabaseConfigured } from '@/lib/supabase-server'
-import { getFranchisorAccount } from '@/lib/franchisor-account'
+import { getActiveAccount } from '@/lib/franchisor-account'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,7 +10,7 @@ const STATUSES = ['new', 'contacted', 'qualified', 'meeting_scheduled', 'proposa
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     if (!supabaseConfigured()) return NextResponse.json({ error: 'Database not configured' }, { status: 500 })
-    const account = await getFranchisorAccount(req)
+    const account = await getActiveAccount(req)
     if (!account) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 })
     const { id } = await params
     const owned = await sbSelect('leads', `id=eq.${encodeURIComponent(id)}&franchise_id=eq.${encodeURIComponent(account.franchise_id)}&select=id`)

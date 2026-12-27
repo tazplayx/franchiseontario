@@ -13,7 +13,7 @@ const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://www.franchiseontario.c
 
 const PAGES = [
   '/', '/directory', '/compare', '/pricing', '/register', '/dashboard', '/insights', '/resources',
-  '/faq', '/support', '/quiz', '/categories', '/ontario', '/ontario/toronto', '/claim/chucks-roadhouse',
+  '/faq', '/support', '/quiz', '/categories', '/ontario', '/ontario/toronto', '/claim/chucks-roadhouse', '/account', '/advertise',
   '/browse/toronto/fast-food', '/sitemap.xml', '/robots.txt',
 ]
 
@@ -44,7 +44,7 @@ async function checkPages(): Promise<Check[]> {
 async function checkApis(): Promise<Check[]> {
   const out: Check[] = []
   // Protected endpoints must refuse anonymous access
-  for (const p of ['/api/admin/leads', '/api/franchisor/leads']) {
+  for (const p of ['/api/admin/leads', '/api/franchisor/leads', '/api/admin/brands', '/api/stripe/invoices']) {
     const s = await fetchStatus(p)
     out.push({ name: `Access control ${p}`, ok: s === 401, detail: s === 401 ? 'refuses anonymous access (good)' : `returned HTTP ${s} — should be 401`, fix: 'Check middleware.ts matcher and the session secrets.' })
   }
@@ -60,7 +60,8 @@ async function checkApis(): Promise<Check[]> {
 
 async function checkDatabase(): Promise<Check[]> {
   if (!supabaseConfigured()) return [{ name: 'Database', ok: false, detail: 'Supabase not configured', fix: 'Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.' }]
-  const tables = ['leads', 'accounts', 'listings', 'claims', 'tickets', 'subscriptions', 'newsletter_subscribers']
+  const tables = ['leads', 'accounts', 'listings', 'claims', 'tickets', 'subscriptions', 'newsletter_subscribers',
+    'ad_campaigns', 'brand_contacts', 'lead_invites', 'buyers', 'saved_listings', 'rate_events', 'stripe_events', 'site_settings']
   const out: Check[] = []
   for (const t of tables) {
     try {
@@ -75,7 +76,7 @@ async function checkDatabase(): Promise<Check[]> {
         detail: msg.slice(0, 160),
         fix: paused
           ? 'Supabase looks unreachable or paused. Open supabase.com/dashboard and restore the project.'
-          : `The table may be missing. Re-run supabase/schema.sql in the Supabase SQL Editor.`,
+          : `The table may be missing. Run the files in supabase/migrations in the Supabase SQL Editor.`,
       })
     }
   }

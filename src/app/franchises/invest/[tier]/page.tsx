@@ -15,10 +15,10 @@ export function generateStaticParams() {
   return INVESTMENT_TIERS.map((t) => ({ tier: t.slug }))
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tier = getTierBySlug(params.tier)
   if (!tier) return {}
-  const count = getFranchisesByInvestment(params.tier).length
+  const count = (await getFranchisesByInvestment(params.tier)).length
 
   return {
     title: `Ontario Franchise Opportunities ${tier.label} | FranchiseOntario.com`,
@@ -39,11 +39,13 @@ export function generateMetadata({ params }: Props): Metadata {
   }
 }
 
-export default function InvestmentTierPage({ params }: Props) {
+export const revalidate = 300
+
+export default async function InvestmentTierPage({ params }: Props) {
   const tier = getTierBySlug(params.tier)
   if (!tier) notFound()
 
-  const listings = getFranchisesByInvestment(params.tier)
+  const listings = await getFranchisesByInvestment(params.tier)
 
   const jsonLd = {
     '@context': 'https://schema.org',

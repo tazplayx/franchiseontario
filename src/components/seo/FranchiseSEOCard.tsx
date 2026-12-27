@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { MapPin, TrendingUp } from 'lucide-react'
-import type { Franchise } from '@/data/franchises'
-import { formatInvestment } from '@/lib/seo/queries'
+import type { Franchise } from '@/data/categories'
+import { investmentShort, locationsLabel } from '@/data/clean'
 
 const FALLBACK_BG: Record<string, string> = {
   'Bar & Grill':         'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=400&h=200&fit=crop&auto=format',
@@ -100,12 +100,12 @@ export default function FranchiseSEOCard({ franchise }: { franchise: Franchise }
           <div className="flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
             <TrendingUp size={10} />
             <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-              {formatInvestment(franchise.financials.investmentMin)}+
+              {investmentShort(franchise)}
             </span>
           </div>
           <div className="flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
             <MapPin size={10} />
-            <span className="text-[11px]">{franchise.locations}+ locations</span>
+            <span className="text-[11px]">{franchise.locations > 0 ? `${locationsLabel(franchise.locations)} locations` : 'Locations: ask'}</span>
           </div>
         </div>
       </div>

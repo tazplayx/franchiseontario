@@ -1,190 +1,75 @@
 'use client'
-/**
- * /verify-email?token=<token>
- *
- * Validates the HMAC token, then:
- * - If a registration draft is in localStorage (fo_reg_draft), creates the
- *   franchisor account, sets the session, clears the draft, and redirects to
- *   the dashboard.
- * - Otherwise shows a "Continue Registration" fallback button.
- */
-import { Suspense, useEffect, useState } from 'react'
-import { useSearchParams, useRouter } from 'next/navigation'
-import { dbRegister, dbLogin } from '@/lib/db-client'
+
 import Link from 'next/link'
-import { CheckCircle, XCircle, Loader2, Mail } from 'lucide-react'
-import { setSession } from '@/lib/leads'
+import { useEffect, useState } from 'react'
+import { Field, Notice, Panel, send, Submit } from '@/components/ui/form'
+import { PLAN_CHOICE } from '@/components/RegisterForm'
 
-type Status = 'loading' | 'creating' | 'success' | 'error' | 'expired'
-
-interface RegDraft {
-  franchiseId: string
-  franchiseName: string
-  name: string
-  email: string
-  title: string
-  tier: 'basic' | 'premium' | 'enterprise'
-  password: string
-  // Optional rich form data
-  category?: string
-  phone?: string
-  website?: string
-  description?: string
-  locations?: string
-  established?: string
-  logoPreview?: string
-  galleryPreviews?: string[]
-  videoUrl?: string
-}
-
-function VerifyEmailContent() {
-  const searchParams = useSearchParams()
-  const router = useRouter()
-  const token = searchParams.get('token')
-  const [status, setStatus] = useState<Status>('loading')
-  const [email, setEmail] = useState<string>('')
-
-  useEffect(() => {
-    if (!token) { setStatus('error'); return }
-
-    fetch(`/api/email/verify?token=${encodeURIComponent(token)}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (!data.valid || !data.email) { setStatus('expired'); return }
-
-        const verifiedEmail: string = data.email
-        setEmail(verifiedEmail)
-
-        // Mark email as verified in localStorage (polled by the register page)
-        localStorage.setItem(`fo_email_verified_${verifiedEmail}`, 'true')
-
-        // Check if a registration draft is saved — if so, finalize the account now
-        const raw = localStorage.getItem('fo_reg_draft')
-        if (raw) {
-          try {
-            const draft: RegDraft = JSON.parse(raw)
-            // Only use the draft if it matches the verified email
-            if (draft.email.toLowerCase() === verifiedEmail.toLowerCase()) {
-              setStatus('creating')
-              void (async () => {
-                const plan = draft.tier ? draft.tier.charAt(0).toUpperCase() + draft.tier.slice(1) : 'Basic'
-                const reg = await dbRegister({
-                  franchiseName: draft.franchiseName,
-                  category: draft.category ?? '',
-                  contactName: draft.name,
-                  title: draft.title || 'Franchise Owner',
-                  email: draft.email,
-                  phone: draft.phone ?? '',
-                  password: draft.password,
-                  website: draft.website ?? '',
-                  established: Number(draft.established) || undefined,
-                  locations: Number(draft.locations) || 0,
-                  description: draft.description ?? '',
-                  logoUrl: draft.logoPreview ?? '',
-                  mediaImages: draft.galleryPreviews ?? [],
-                  videoUrl: draft.videoUrl ?? '',
-                  plan,
-                })
-                let session = reg.ok ? reg.data.session : null
-                if (!reg.ok && reg.status === 409) {
-                  // Account already created (e.g. page reloaded) — sign in instead
-                  const login = await dbLogin(draft.email, draft.password)
-                  if (login.ok) session = login.data.session
-                }
-                if (!session) { setStatus('error'); return }
-                setSession(session)
-                localStorage.removeItem('fo_reg_draft')
-                router.replace('/dashboard')
-              })()
-              return
-            }
-          } catch { /* bad draft — ignore */ }
-        }
-
-        setStatus('success')
-      })
-      .catch(() => setStatus('error'))
-  }, [token, router])
-
-  return (
-    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 w-full max-w-md text-center">
-
-      {/* Loading / Creating account */}
-      {(status === 'loading' || status === 'creating') && (
-        <>
-          <Loader2 size={40} className="animate-spin text-red-600 mx-auto mb-4" />
-          <h1 className="text-xl font-black text-gray-900 mb-2">
-            {status === 'creating' ? 'Setting up your account…' : 'Verifying your email…'}
-          </h1>
-          <p className="text-sm text-gray-400">This will only take a moment.</p>
-        </>
-      )}
-
-      {/* Success (no draft found — falls back to continue registration) */}
-      {status === 'success' && (
-        <>
-          <div className="w-16 h-16 bg-green-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
-            <CheckCircle size={32} className="text-green-600" />
-          </div>
-          <h1 className="text-xl font-black text-gray-900 mb-2">Email Verified!</h1>
-          <p className="text-sm text-gray-500 mb-1">
-            Your email address <strong className="text-gray-700">{email}</strong> has been confirmed.
-          </p>
-          <p className="text-sm text-gray-500 mb-7">
-            Return to the registration tab to complete your listing — the page should have advanced automatically.
-          </p>
-          <Link
-            href="/register"
-            className="inline-block bg-red-600 hover:bg-red-700 text-white font-bold px-8 py-3 rounded-xl text-sm transition-colors"
-          >
-            Continue Registration →
-          </Link>
-        </>
-      )}
-
-      {/* Expired / invalid token */}
-      {(status === 'expired' || status === 'error') && (
-        <>
-          <div className="w-16 h-16 bg-red-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
-            <XCircle size={32} className="text-red-600" />
-          </div>
-          <h1 className="text-xl font-black text-gray-900 mb-2">
-            {status === 'expired' ? 'Link Expired' : 'Invalid Link'}
-          </h1>
-          <p className="text-sm text-gray-500 mb-7">
-            {status === 'expired'
-              ? 'This verification link has expired (links are valid for 24 hours). Please return to registration to request a new one.'
-              : 'This verification link is invalid or malformed. Please return to registration to request a new one.'}
-          </p>
-          <Link
-            href="/register"
-            className="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white font-bold px-8 py-3 rounded-xl text-sm transition-colors"
-          >
-            <Mail size={15} /> Back to Registration
-          </Link>
-        </>
-      )}
-
-      <div className="mt-8 pt-6 border-t border-gray-100">
-        <p className="text-xs text-gray-400">
-          FranchiseOntario.com — Ontario&apos;s #1 Franchise Directory
-        </p>
-      </div>
-    </div>
-  )
-}
+type State = { step: 'ready' | 'busy' | 'pending' | 'done' } | { step: 'failed'; error: string }
 
 export default function VerifyEmailPage() {
+  const [token, setToken] = useState<string | null>(null)
+  const [state, setState] = useState<State>({ step: 'ready' })
+  const [email, setEmail] = useState('')
+  const [resent, setResent] = useState<{ ok?: boolean; error?: string }>({})
+
+  useEffect(() => {
+    setToken(new URLSearchParams(window.location.search).get('token') ?? '')
+    // The link shouldn't stay in the address bar or the history
+    window.history.replaceState(null, '', '/verify-email')
+  }, [])
+
+  async function confirm() {
+    setState({ step: 'busy' })
+    const r = await send<{ status: string; already?: boolean; session?: unknown }>('/api/auth/verify', { token })
+    if (!r.ok) return setState({ step: 'failed', error: r.data.error ?? '' })
+    if (r.data.status === 'active') {
+      if (r.data.already && !r.data.session) return setState({ step: 'done' })
+      let plan = ''
+      try { plan = localStorage.getItem(PLAN_CHOICE) ?? ''; localStorage.removeItem(PLAN_CHOICE) } catch { /* private window */ }
+      window.location.assign(plan === 'premium' || plan === 'enterprise' ? `/dashboard?tab=billing&plan=${plan}` : '/dashboard')
+    } else setState({ step: 'pending' })
+  }
+
+  async function resend(e: React.FormEvent) {
+    e.preventDefault()
+    const r = await send('/api/auth/resend', { email })
+    setResent(r.ok ? { ok: true } : { error: r.data.error })
+  }
+
+  if (state.step === 'pending') {
+    return (
+      <Panel title="Thanks, your address is confirmed" intro="We're checking that you work for this brand before we hand over its page and enquiries. We'll email you as soon as that's done.">
+        <Link href="/dashboard" className="text-red-600 font-semibold text-sm hover:underline">Go to your dashboard</Link>
+      </Panel>
+    )
+  }
+  if (state.step === 'done') {
+    return (
+      <Panel title="Your address is already confirmed" intro="Sign in to carry on.">
+        <Link href="/dashboard/login" className="text-red-600 font-semibold text-sm hover:underline">Sign in</Link>
+      </Panel>
+    )
+  }
+  if (state.step === 'failed' || token === '') {
+    return (
+      <Panel title="We need to send you a new link">
+        <form onSubmit={resend} className="space-y-5">
+          <Notice>{state.step === 'failed' ? state.error : 'This page only works from the link in your email.'}</Notice>
+          {resent.ok
+            ? <Notice kind="ok">If that address has an account to confirm, a new link is on its way.</Notice>
+            : <>
+                <Field label="Your email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                {resent.error && <Notice>{resent.error}</Notice>}
+                <Submit className="w-full">Send a new link</Submit>
+              </>}
+        </form>
+      </Panel>
+    )
+  }
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <Suspense fallback={
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 w-full max-w-md text-center">
-          <Loader2 size={40} className="animate-spin text-red-600 mx-auto mb-4" />
-          <p className="text-sm text-gray-400">Loading…</p>
-        </div>
-      }>
-        <VerifyEmailContent />
-      </Suspense>
-    </div>
+    <Panel title="One last step" intro="Press the button to confirm your email address and open your dashboard.">
+      <Submit busy={state.step === 'busy' || token === null} onClick={confirm} className="w-full">Confirm my email</Submit>
+    </Panel>
   )
 }

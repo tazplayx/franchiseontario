@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
   title: 'Browse Ontario & Canada Franchise Listings — Franchise Directory',
   description:
-    'Search 500+ franchise opportunities in Ontario and across Canada by category, investment level, and listing tier. Compare franchise brands side-by-side. From food & beverage to fitness, home services, and more.',
+    'Search 390+ franchise opportunities in Ontario and across Canada by category, investment level, and listing tier. Compare franchise brands side-by-side. From food & beverage to fitness, home services, and more.',
   keywords: [
     'franchise directory Ontario',
     'franchise listings Ontario',
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: 'https://www.franchiseontario.com/directory' },
   openGraph: {
-    title: 'Ontario Franchise Directory — Browse 500+ Listings',
+    title: 'Ontario Franchise Directory — Browse 390+ Listings',
     description: 'Search and filter Ontario franchise opportunities by category, investment range, and tier. Find your perfect franchise match.',
     url: 'https://www.franchiseontario.com/directory',
   },

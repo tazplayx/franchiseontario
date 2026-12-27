@@ -83,7 +83,7 @@ export default async function Image() {
             <span style={{ color: '#ff000d' }}>Franchise</span>
           </h1>
           <p style={{ color: '#9ca3af', fontSize: 24, margin: 0, lineHeight: 1.4 }}>
-            Browse 332+ franchise listings · Compare investment levels ·
+            Browse 390+ franchise listings · Compare investment levels ·
             Connect with top Canadian brands
           </p>
         </div>
@@ -91,10 +91,9 @@ export default async function Image() {
         {/* Bottom: stats */}
         <div style={{ display: 'flex', gap: 48 }}>
           {[
-            { value: '332+', label: 'Listings' },
+            { value: '390+', label: 'Listings' },
             { value: '21', label: 'Categories' },
-            { value: '2,500+', label: 'Monthly Visitors' },
-            { value: '$2B+', label: 'In Opportunities' },
+            { value: 'Free', label: 'To Enquire' },
           ].map((stat) => (
             <div key={stat.label} style={{ display: 'flex', flexDirection: 'column' }}>
               <span style={{ color: '#fff', fontSize: 28, fontWeight: 800 }}>{stat.value}</span>

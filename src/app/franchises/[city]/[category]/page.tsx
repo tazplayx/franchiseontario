@@ -22,12 +22,12 @@ export function generateStaticParams() {
   return getCityCategoryParams()
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city = getCityBySlug(params.city)
   const catName = getCategoryBySlug(params.category)
   if (!city || !catName) return {}
 
-  const listings = getFranchisesForCityCategory(params.city, params.category)
+  const listings = await getFranchisesForCityCategory(params.city, params.category)
 
   return {
     title: `${catName} Franchises in ${city.name}, Ontario | FranchiseOntario.com`,
@@ -49,12 +49,14 @@ export function generateMetadata({ params }: Props): Metadata {
   }
 }
 
-export default function CityCategoryPage({ params }: Props) {
+export const revalidate = 300
+
+export default async function CityCategoryPage({ params }: Props) {
   const city = getCityBySlug(params.city)
   const catName = getCategoryBySlug(params.category)
   if (!city || !catName) notFound()
 
-  const listings = getFranchisesForCityCategory(params.city, params.category)
+  const listings = await getFranchisesForCityCategory(params.city, params.category)
   const catData = categories.find((c) => c.name === catName)
   const meta = CATEGORY_META[catName]
 

@@ -1,26 +1,12 @@
-'use client'
-/**
- * Client-side wrappers for homepage sections that depend on the listing store.
- * The server-rendered versions (FeaturedSpotlight / TopRanked) read the static
- * seed array directly and cannot reflect admin removals or approved pending
- * listings. These components hydrate with the seed data on first render (no
- * layout shift) then apply localStorage overrides on mount.
- */
-import { useState, useEffect } from 'react'
+/** Homepage rows of listings. Built on the server, so members' pages and hidden listings are always right. */
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
-import { franchises, getFeaturedFranchises, getTopRanked } from '@/data/franchises'
-import { applyListingStore } from '@/lib/store'
+import { getListingCards } from '@/lib/server/listings'
 import FranchiseCard from '@/components/FranchiseCard'
 
 // ── Featured Spotlight ─────────────────────────────────────────────────────────
-export function ClientFeaturedSpotlight() {
-  const [featured, setFeatured] = useState(getFeaturedFranchises)
-
-  useEffect(() => {
-    const live = applyListingStore(franchises)
-    setFeatured(live.filter((f) => f.isFeatured))
-  }, [])
+export async function ClientFeaturedSpotlight() {
+  const featured = (await getListingCards()).filter((f) => f.isFeatured).slice(0, 8)
 
   return (
     <section className="py-16 bg-white border-b border-gray-100">
@@ -36,7 +22,7 @@ export function ClientFeaturedSpotlight() {
               Spotlight Franchises
             </h2>
             <p className="text-sm text-gray-500 mt-1">
-              Rotating weekly features —{' '}
+              Paid and hand-picked features.{' '}
               <Link href="/pricing#featured" className="text-red-600 hover:underline font-medium">
                 add your listing for $14.99/week →
               </Link>
@@ -55,7 +41,7 @@ export function ClientFeaturedSpotlight() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {featured.map((franchise) => (
               <div key={franchise.id} className="featured-glow rounded-xl">
-                <FranchiseCard franchise={franchise} showRank />
+                <FranchiseCard franchise={franchise} />
               </div>
             ))}
           </div>
@@ -91,14 +77,8 @@ export function ClientFeaturedSpotlight() {
 }
 
 // ── Top Ranked ─────────────────────────────────────────────────────────────────
-export function ClientTopRanked() {
-  const [top, setTop] = useState(() => getTopRanked(6))
-
-  useEffect(() => {
-    const live = applyListingStore(franchises)
-    const sorted = [...live].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999))
-    setTop(sorted.slice(0, 6))
-  }, [])
+export async function ClientTopRanked() {
+  const top = (await getListingCards()).sort((a, b) => a.rank - b.rank).slice(0, 6)
 
   return (
     <section className="py-16 bg-white">
@@ -107,26 +87,26 @@ export function ClientTopRanked() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <div className="w-1 h-6 rounded-full bg-amber-500" />
-              <span className="text-xs font-bold text-amber-600 uppercase tracking-widest">Rankings</span>
+              <span className="text-xs font-bold text-amber-600 uppercase tracking-widest">Start here</span>
             </div>
             <h2 className="text-2xl md:text-3xl font-black text-gray-900">
-              Ontario&apos;s Top Ranked Franchises
+              Franchises to Look At First
             </h2>
             <p className="text-sm text-gray-500 mt-1">
-              Ranked by popularity, reviews, locations &amp; category performance
+              Enterprise and Premium listings are paid plans and appear first
             </p>
           </div>
           <Link
-            href="/directory?sort=rank"
+            href="/directory"
             className="hidden sm:flex items-center gap-1 text-sm font-medium text-red-600 hover:text-red-700"
           >
-            Full Rankings <ArrowRight size={14} />
+            See all <ArrowRight size={14} />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {top.map((franchise) => (
-            <FranchiseCard key={franchise.id} franchise={franchise} showRank />
+            <FranchiseCard key={franchise.id} franchise={franchise} />
           ))}
         </div>
       </div>

@@ -1,8 +1,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { franchises } from '@/data/franchises'
-import { applyListingStore } from '@/lib/store'
+import { getListingCards } from '@/lib/server/listings'
 import FranchiseCard from '@/components/FranchiseCard'
 import JsonLd from '@/components/JsonLd'
 
@@ -74,6 +73,8 @@ export async function generateMetadata({
   }
 }
 
+export const revalidate = 300
+
 export default async function BrowsePage({
   params,
 }: {
@@ -84,7 +85,7 @@ export default async function BrowsePage({
   const catMeta = CAT_META[category]
   if (!cityMeta || !catMeta) notFound()
 
-  const allListings = applyListingStore(franchises)
+  const allListings = await getListingCards()
 
   const filtered = catMeta.franchiseCategory
     ? allListings.filter((f) => f.category === catMeta.franchiseCategory)

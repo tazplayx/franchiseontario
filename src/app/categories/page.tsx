@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { TrendingUp, Star, MapPin } from 'lucide-react'
-import { franchises, categories } from '@/data/franchises'
+import { categories } from '@/data/categories'
+import { getListingCards } from '@/lib/server/listings'
+import { investmentShort } from '@/data/clean'
 import JsonLd from '@/components/JsonLd'
 import { getCategorySlug } from '@/lib/seo/queries'
 
@@ -44,16 +46,15 @@ const categoriesSchema = {
   },
 }
 
-export default function CategoriesPage() {
+export const revalidate = 300
+
+export default async function CategoriesPage() {
+  const franchises = await getListingCards()
   // Build category stats
   const categoryData = categories.map((cat) => {
     const members = franchises.filter((f) => f.category === cat.name)
     const topFranchise = members.sort((a, b) => a.rank - b.rank)[0]
-    const avgRating = members.length
-      ? (members.reduce((s, f) => s + f.rating, 0) / members.length).toFixed(1)
-      : '—'
-    const totalLocations = members.reduce((s, f) => s + f.locations, 0)
-    return { ...cat, members, topFranchise, avgRating, totalLocations }
+    return { ...cat, members, topFranchise }
   })
 
   return (
@@ -115,22 +116,6 @@ export default function CategoriesPage() {
                       <span className="text-xs text-gray-500">
                         <strong className="text-gray-700">{cat.members.length}</strong> listing{cat.members.length !== 1 ? 's' : ''}
                       </span>
-                      {cat.members.length > 0 && (
-                        <>
-                          <span className="text-gray-300">·</span>
-                          <span className="text-xs text-gray-500">
-                            Avg rating <strong className="text-gray-700">{cat.avgRating}</strong>⭐
-                          </span>
-                          {cat.totalLocations > 0 && (
-                            <>
-                              <span className="text-gray-300">·</span>
-                              <span className="text-xs text-gray-500">
-                                <strong className="text-gray-700">{cat.totalLocations}+</strong> Ontario locations
-                              </span>
-                            </>
-                          )}
-                        </>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -154,7 +139,7 @@ export default function CategoriesPage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    {cat.members.sort((a, b) => a.rank - b.rank).map((franchise, fi) => (
+                    {cat.members.sort((a, b) => a.rank - b.rank).map((franchise) => (
                       <Link
                         key={franchise.id}
                         href={`/directory/${franchise.id}`}
@@ -168,9 +153,8 @@ export default function CategoriesPage() {
                           {franchise.logoInitials}
                         </div>
                         <div className="min-w-0">
-                          {/* Rank */}
+                          {/* Plan */}
                           <div className="flex items-center gap-1.5 mb-0.5">
-                            <span className="text-[10px] font-black text-gray-300">#{fi + 1}</span>
                             {franchise.isVIP && (
                               <span className="vip-badge text-[9px] px-1.5 py-0.5 rounded-full">VIP</span>
                             )}
@@ -182,10 +166,7 @@ export default function CategoriesPage() {
                             {franchise.name}
                           </h3>
                           <div className="flex items-center gap-1 mt-1">
-                            <span className="text-amber-400 text-[10px]">★</span>
-                            <span className="text-[10px] font-semibold text-gray-600">{franchise.rating}</span>
-                            <span className="text-[10px] text-gray-400">·</span>
-                            <span className="text-[10px] text-gray-400">{franchise.locations}+ loc</span>
+                            <span className="text-[10px] text-gray-500">{investmentShort(franchise)}</span>
                           </div>
                         </div>
                       </Link>
@@ -193,16 +174,6 @@ export default function CategoriesPage() {
                   </div>
                 )}
               </div>
-
-              {/* Ranking explanation for active categories */}
-              {cat.members.length > 0 && (
-                <div className="px-5 pb-4">
-                  <p className="text-[10px] text-gray-400 flex items-center gap-1">
-                    <TrendingUp size={10} />
-                    Rankings based on popularity score, rating, number of reviews, and Ontario locations.
-                  </p>
-                </div>
-              )}
             </section>
           ))}
         </div>

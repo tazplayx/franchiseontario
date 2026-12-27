@@ -55,9 +55,9 @@ export function getAdSlot(id: string): AdSlot | undefined {
   return AD_SLOTS.find((s) => s.id === id)
 }
 
-/** Monthly visitors shown to advertisers. Set NEXT_PUBLIC_MONTHLY_VISITORS to your latest analytics figure. */
+/** Monthly visitors shown to advertisers. 0 (and nothing shown) until NEXT_PUBLIC_MONTHLY_VISITORS holds a real figure. */
 export function monthlyVisitors(): number {
-  return Number(process.env.NEXT_PUBLIC_MONTHLY_VISITORS ?? 15000)
+  return Number(process.env.NEXT_PUBLIC_MONTHLY_VISITORS) || 0
 }
 
 export function formatCad(cents: number): string {

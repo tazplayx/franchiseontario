@@ -21,19 +21,19 @@ const faqs = [
     items: [
       {
         q: 'How do I add my franchise to the directory?',
-        a: 'Click "List Your Franchise" in the top navigation or visit the Pricing page. You can start with a free Basic listing — just fill out the registration form with your franchise details and submit for review. Basic listings are live within 24 hours of approval.',
+        a: 'Choose "List Your Franchise" in the menu, fill in the form and confirm your email address. A Basic listing is free. If your brand is already in the directory, open its page and choose "Claim this listing" instead.',
       },
       {
         q: 'How long does it take for my listing to be approved?',
-        a: 'Basic listings are reviewed and approved within 24 hours. Premium and Enterprise listings are prioritized and typically go live within 4 business hours. You\'ll receive an email confirmation at the address you registered with once your listing is approved.',
+        a: 'A new brand\'s page goes live as soon as you confirm your email address. If you claim a page that already exists, we may first check that you work for the brand. We email you as soon as that\'s done.',
       },
       {
         q: 'What information do I need to submit a listing?',
-        a: 'You\'ll need your franchise name, category, a business description, contact information, website, year established, and Canadian location count (with Ontario presence noted). Premium and Enterprise listings also include investment details, photo gallery, highlights, and franchise financials.',
+        a: 'Your franchise name, category, a short description and your contact details. You can add investment figures, photos, a video, regions and answers to common questions from your dashboard at any time.',
       },
       {
         q: 'Can I update my listing after it goes live?',
-        a: 'Yes. Paid (Premium and Enterprise) listings include access to a listing management dashboard where you can update text, photos, videos, financial details, and contact information at any time. Basic listings can be updated by submitting a support ticket.',
+        a: 'Yes. Sign in to your brand account and open "Your page". Every plan can change its text, photos, video, figures and regions.',
       },
     ],
   },
@@ -42,23 +42,23 @@ const faqs = [
     items: [
       {
         q: 'What is the difference between Basic, Premium, and Enterprise?',
-        a: 'Basic is free and includes a simple profile with contact info and category placement. Premium ($79/month) adds priority placement, a photo gallery, highlighted listing border, enquiry management, and analytics. Enterprise ($199/month) adds a gold VIP badge, top-of-directory placement, unlimited media, press release distribution, and a dedicated account manager.',
+        a: 'Basic is free: your page in the directory, a notice when a buyer enquires, and the buyer\'s details for $75 an enquiry. Premium ($79 a month) includes every enquiry, emails you the buyer\'s details and places you above free listings. Enterprise ($199 a month) adds first placement and a dedicated account manager.',
       },
       {
         q: 'What is the Homepage Feature Spotlight?',
-        a: 'The Homepage Feature Spotlight ($14.99/week) places your franchise in the rotating "Featured This Week" section on the FranchiseOntario.com homepage — the highest-visibility position on the site. Spots rotate weekly among all active featured brands. This is available as an add-on to any plan.',
+        a: 'It puts your brand in the featured row on the homepage for $14.99 a week, on top of any plan. It renews weekly until you cancel it under Billing.',
       },
       {
         q: 'Can I upgrade or cancel my plan at any time?',
-        a: 'Yes. You can upgrade, downgrade, or cancel at any time from your account dashboard. Changes to your plan take effect at the next billing cycle. There are no cancellation fees or long-term contracts.',
+        a: 'Yes, under Billing in your dashboard. There is no contract and no cancellation fee.',
       },
       {
         q: 'Are there any setup or hidden fees?',
-        a: 'No. The prices listed on our Pricing page are all-inclusive. Basic is completely free. Paid plans are billed at the listed rate with no setup fees, no hidden costs, and no contracts.',
+        a: 'There are no setup fees. On the Basic plan, opening an enquiry costs $75. Prices are in Canadian dollars, and any tax shows before you pay.',
       },
       {
         q: 'What payment methods are accepted?',
-        a: 'We accept all major credit cards (Visa, Mastercard, American Express) and PayPal. All billing is processed securely through Stripe and is in Canadian dollars (CAD).',
+        a: 'All major credit cards. Payments go through Stripe, in Canadian dollars.',
       },
     ],
   },
@@ -67,7 +67,7 @@ const faqs = [
     items: [
       {
         q: 'Are the financial figures on franchise profiles verified?',
-        a: 'Financial figures shown on franchise profiles (investment ranges, royalty rates, average unit volumes) are provided by the franchise brands themselves or sourced from publicly available franchise disclosure documents. FranchiseOntario.com does not independently verify these figures. Always request and review the official Franchise Disclosure Document (FDD) and consult a qualified franchise lawyer before making any investment decision.',
+        a: 'No. Figures come from the brands themselves or from public sources, and we don\'t check them. Where we don\'t have a figure, the page says to ask the brand. Always confirm figures in the franchise disclosure document before you decide.',
       },
       {
         q: 'What is a Franchise Disclosure Document (FDD)?',
@@ -75,11 +75,11 @@ const faqs = [
       },
       {
         q: 'How do I contact a franchise listed in the directory?',
-        a: 'Each franchise listing includes a "Contact Franchise" button that opens a popup inquiry form. Fill in your name, email, phone, city, investment budget, and a message — your information is sent directly to the franchise team. Basic-tier franchisors see the first 5 leads in their dashboard; Premium and Enterprise accounts receive unlimited lead access.',
+        a: 'Open the franchise\'s page and send the enquiry form. The form tells you whether the brand has joined FranchiseOntario. If it has, your enquiry goes to its account. If it hasn\'t, we keep your enquiry, and may tell the brand that a buyer is waiting, without sharing your name or contact details until it joins.',
       },
       {
         q: 'Can I leave a review for a franchise?',
-        a: 'Review functionality is coming soon. In the meantime, ratings shown on listings are sourced from aggregated third-party review platforms. Verified franchisee review submissions will be introduced in a future update.',
+        a: 'Not at the moment, and we don\'t show star ratings.',
       },
     ],
   },

@@ -1,39 +1,28 @@
-'use client'
-import { useSearchParams } from 'next/navigation'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { Suspense } from 'react'
-import { ArrowLeft, CheckCircle2, XCircle, Star, Crown, Zap } from 'lucide-react'
-import { franchises, getFranchiseById } from '@/data/franchises'
-import type { Franchise } from '@/data/franchises'
+import { ArrowLeft, CheckCircle2, Crown } from 'lucide-react'
+import type { Franchise } from '@/data/categories'
+import { ASK, investmentLabel, known, locationsLabel } from '@/data/clean'
+import { getListing } from '@/lib/server/listings'
 
-function StarRating({ rating }: { rating: number }) {
-  return (
-    <div className="flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <svg key={i} className={`w-3.5 h-3.5 ${i <= Math.round(rating) ? 'text-amber-400' : 'text-gray-200'}`} fill="currentColor" viewBox="0 0 20 20">
-          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-        </svg>
-      ))}
-    </div>
-  )
-}
+export const dynamic = 'force-dynamic'
 
-const rows: { label: string; key: (f: Franchise) => string | number | React.ReactNode; highlight?: boolean }[] = [
+const fact = (v: string | undefined) => (known(v) ? v : ASK)
+
+const rows: { label: string; key: (f: Franchise) => ReactNode; highlight?: boolean }[] = [
   { label: 'Category', key: (f) => f.category },
-  { label: 'Established', key: (f) => f.established },
-  { label: 'Ontario Locations', key: (f) => `${f.locations}+`, highlight: true },
-  { label: 'Rating', key: (f) => <><StarRating rating={f.rating} /><span className="text-xs text-gray-600 ml-1">{f.rating}/5 ({f.reviews.toLocaleString()})</span></> },
-  { label: 'Franchise Fee', key: (f) => f.financials.franchiseFee, highlight: true },
-  { label: 'Total Investment', key: (f) => `$${(f.financials.investmentMin/1000).toFixed(0)}K – $${(f.financials.investmentMax/1000).toFixed(0)}K`, highlight: true },
-  { label: 'Royalty Rate', key: (f) => f.financials.royaltyRate },
-  { label: 'Marketing Fee', key: (f) => f.financials.marketingFee },
-  { label: 'Avg Unit Volume', key: (f) => f.financials.averageUnitVolume, highlight: true },
-  { label: 'Liquid Capital Req.', key: (f) => f.financials.liquidCapitalRequired },
-  { label: 'Net Worth Req.', key: (f) => f.financials.netWorthRequired },
-  { label: 'Training Duration', key: (f) => `${f.trainingWeeks} weeks` },
-  { label: 'Territory', key: (f) => f.territory },
-  { label: 'Active Franchisees', key: (f) => f.franchiseeCount },
-  { label: 'Parent Company', key: (f) => f.parent },
+  { label: 'Established', key: (f) => (f.established > 0 ? String(f.established) : ASK) },
+  { label: 'Canadian Locations', key: (f) => locationsLabel(f.locations), highlight: true },
+  { label: 'Franchise Fee', key: (f) => fact(f.financials.franchiseFee), highlight: true },
+  { label: 'Total Investment', key: (f) => investmentLabel(f), highlight: true },
+  { label: 'Royalty Rate', key: (f) => fact(f.financials.royaltyRate) },
+  { label: 'Marketing Fee', key: (f) => fact(f.financials.marketingFee) },
+  { label: 'Average Sales per Location', key: (f) => fact(f.financials.averageUnitVolume), highlight: true },
+  { label: 'Liquid Capital Req.', key: (f) => fact(f.financials.liquidCapitalRequired) },
+  { label: 'Net Worth Req.', key: (f) => fact(f.financials.netWorthRequired) },
+  { label: 'Training Duration', key: (f) => (f.trainingWeeks > 0 ? `${f.trainingWeeks} weeks` : ASK) },
+  { label: 'Territory', key: (f) => fact(f.territory) },
+  { label: 'Parent Company', key: (f) => fact(f.parent) },
 ]
 
 function CompareTable({ franchiseList }: { franchiseList: Franchise[] }) {
@@ -82,7 +71,7 @@ function CompareTable({ franchiseList }: { franchiseList: Franchise[] }) {
                     key={f.id}
                     className={`py-3 px-4 text-center text-sm border-l border-gray-100 ${row.highlight ? 'font-bold text-gray-900' : 'text-gray-600'}`}
                   >
-                    {typeof value === 'object' && value !== null ? value as React.ReactNode : String(value)}
+                    {value}
                   </td>
                 )
               })}
@@ -118,12 +107,12 @@ function CompareTable({ franchiseList }: { franchiseList: Franchise[] }) {
                   >
                     View Profile
                   </Link>
-                  <a
-                    href={`mailto:${f.email}?subject=Franchise Inquiry — ${f.name}`}
+                  <Link
+                    href={`/directory/${f.id}#enquire`}
                     className="block border border-gray-200 text-gray-600 hover:border-red-400 hover:text-red-600 text-xs font-semibold py-2 rounded-lg transition-colors"
                   >
                     Request Info
-                  </a>
+                  </Link>
                 </div>
               </td>
             ))}
@@ -134,10 +123,10 @@ function CompareTable({ franchiseList }: { franchiseList: Franchise[] }) {
   )
 }
 
-function CompareContent() {
-  const searchParams = useSearchParams()
-  const ids = searchParams.get('ids')?.split(',').slice(0, 3) ?? []
-  const franchiseList = ids.map((id) => getFranchiseById(id)).filter(Boolean) as Franchise[]
+export default async function ComparePage({ searchParams }: { searchParams: { ids?: string | string[] } }) {
+  const raw = Array.isArray(searchParams.ids) ? searchParams.ids[0] : searchParams.ids
+  const ids = Array.from(new Set((raw ?? '').split(',').filter(Boolean))).slice(0, 3)
+  const franchiseList = (await Promise.all(ids.map((id) => getListing(id)))).filter((f): f is Franchise => !!f)
 
   if (franchiseList.length < 2) {
     return (
@@ -193,20 +182,5 @@ function CompareContent() {
         </div>
       </div>
     </div>
-  )
-}
-
-export default function ComparePage() {
-  return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-4xl mb-3 animate-pulse">📊</div>
-          <p className="text-gray-500">Loading comparison...</p>
-        </div>
-      </div>
-    }>
-      <CompareContent />
-    </Suspense>
   )
 }

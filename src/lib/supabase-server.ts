@@ -77,3 +77,38 @@ export async function sbDelete(table: string, query: string): Promise<void> {
   })
   if (!res.ok) throw new Error(`supabase delete ${table}: ${res.status} ${await res.text()}`)
 }
+
+/**
+ * SELECT for public pages: remembered for five minutes, and refreshed at once
+ * when `revalidateTag('listings')` runs after an edit. Never use it for private data.
+ */
+export async function sbSelectPublic<T = Record<string, unknown>>(table: string, query: string, tag = 'listings'): Promise<T[]> {
+  if (!supabaseConfigured()) return []
+  const res = await fetch(`${url()}/rest/v1/${table}?${query}`, {
+    headers: baseHeaders(),
+    next: { revalidate: 300, tags: [tag] },
+  })
+  if (!res.ok) throw new Error(`supabase select ${table}: ${res.status}`)
+  return res.json() as Promise<T[]>
+}
+
+/** PATCH rows matching `query` and return them, so the caller can tell whether anything changed. */
+export async function sbUpdateReturning<T = Record<string, unknown>>(
+  table: string,
+  query: string,
+  patch: Record<string, unknown>,
+): Promise<T[]> {
+  if (!supabaseConfigured()) throw new Error('supabase-not-configured')
+  const res = await fetch(`${url()}/rest/v1/${table}?${query}`, {
+    method: 'PATCH',
+    headers: { ...baseHeaders(), Prefer: 'return=representation' },
+    body: JSON.stringify(patch),
+  })
+  if (!res.ok) throw new Error(`supabase update ${table}: ${res.status} ${await res.text()}`)
+  return res.json() as Promise<T[]>
+}
+
+/** True when an insert failed because the row already exists. */
+export function isDuplicate(err: unknown): boolean {
+  return err instanceof Error && / 409 /.test(err.message) && /23505|duplicate key/.test(err.message)
+}

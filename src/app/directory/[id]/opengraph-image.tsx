@@ -1,12 +1,14 @@
 import { ImageResponse } from 'next/og'
-import { franchises } from '@/data/franchises'
+import { ASK, investmentLabel, known } from '@/data/clean'
+import { getListing } from '@/lib/server/listings'
 
-export const runtime = 'edge'
+export const runtime = 'nodejs'
+export const revalidate = 3600
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
 export default async function Image({ params }: { params: { id: string } }) {
-  const franchise = franchises.find((f) => f.id === params.id)
+  const franchise = await getListing(params.id)
 
   const dmSans = await fetch(
     new URL('https://fonts.gstatic.com/s/dmsans/v15/rP2Hp2ywxg089UriCZOIHQ.woff2')
@@ -27,11 +29,8 @@ export default async function Image({ params }: { params: { id: string } }) {
   }
 
   const category = franchise.category
-  const fee = franchise.financials?.franchiseFee ?? 'Contact for details'
-  const inv = franchise.financials
-  const investment = inv && inv.investmentMin && inv.investmentMax
-    ? `$${(inv.investmentMin / 1000).toFixed(0)}K – $${(inv.investmentMax / 1000).toFixed(0)}K`
-    : 'Contact for details'
+  const fee = known(franchise.financials.franchiseFee) ? franchise.financials.franchiseFee : ASK
+  const investment = investmentLabel(franchise)
   const locations = franchise.locations ?? 0
 
   return new ImageResponse(
@@ -101,7 +100,7 @@ export default async function Image({ params }: { params: { id: string } }) {
           {[
             { label: 'Franchise Fee', value: fee },
             { label: 'Investment', value: investment },
-            { label: 'Ontario Locations', value: locations > 0 ? `${locations}+` : 'Expanding' },
+            { label: 'Canadian Locations', value: locations > 0 ? String(locations) : ASK },
           ].map((stat) => (
             <div key={stat.label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span style={{ color: '#6b7280', fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{stat.label}</span>

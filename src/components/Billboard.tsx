@@ -1,9 +1,10 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useAdSlotOn } from '@/components/AdSlots'
 import { getAdSlot, formatCad, monthlyVisitors } from '@/lib/ad-slots'
 
-export interface LiveAd {
+interface LiveAd {
   id: string
   title: string
   body: string
@@ -12,80 +13,78 @@ export interface LiveAd {
   ctaLabel: string
 }
 
+function report(campaignId: string, type: 'impression' | 'click') {
+  const body = JSON.stringify({ campaignId, type })
+  if (!navigator.sendBeacon?.('/api/ads/event', new Blob([body], { type: 'application/json' }))) {
+    fetch('/api/ads/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {})
+  }
+}
+
 /**
- * A billboard location. Shows a rotating live advertisement when one is booked,
- * otherwise an invitation to advertise (with price and traffic) so the space sells itself.
+ * An ad space. Shows one of the booked ads, always labelled, or an invitation to advertise.
+ * The box has the same height in every state, so nothing on the page moves when the ad arrives.
  */
 export default function Billboard({ slot, className = '' }: { slot: string; className?: string }) {
   const config = getAdSlot(slot)
-  const [ads, setAds] = useState<LiveAd[]>([])
-  const [chosen, setChosen] = useState<LiveAd | null>(null)
+  const on = useAdSlotOn(slot)
+  const [ad, setAd] = useState<LiveAd | null>(null)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    let cancelled = false
-    fetch(`/api/ads/${slot}`, { cache: 'no-store' })
+    if (!on) return
+    let gone = false
+    fetch(`/api/ads/${slot}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((list: LiveAd[]) => {
-        if (cancelled || !Array.isArray(list) || list.length === 0) return
-        setAds(list)
-        // Rotation: each page view shows a different advertiser at random
-        setChosen(list[Math.floor(Math.random() * list.length)])
+        if (gone || !Array.isArray(list) || !list.length) return
+        const pick = list[Math.floor(Math.random() * list.length)]
+        setAd(pick)
+        report(pick.id, 'impression')
       })
       .catch(() => {})
-    return () => { cancelled = true }
-  }, [slot])
+      .finally(() => { if (!gone) setReady(true) })
+    return () => { gone = true }
+  }, [slot, on])
 
-  // Count one impression each time a live advertisement is shown
-  useEffect(() => {
-    if (!chosen) return
-    fetch('/api/ads/event', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ campaignId: chosen.id, type: 'impression' }),
-      keepalive: true,
-    }).catch(() => {})
-  }, [chosen])
+  if (!config || !on) return null
 
-  if (!config) return null
+  const banner = config.size === 'banner'
+  const box = `rounded-2xl overflow-hidden ${banner ? 'h-60 sm:h-44' : 'h-[300px]'} ${className}`
 
-  if (chosen) {
+  if (ad) {
     return (
-      <aside className={`rounded-2xl border border-gray-200 bg-white overflow-hidden shadow-sm ${className}`} aria-label="Advertisement">
-        <p className="text-[9px] uppercase tracking-widest text-gray-400 px-4 pt-2">Advertisement</p>
+      <aside className={`${box} border border-gray-200 bg-white shadow-sm flex flex-col`} aria-label="Advertisement">
+        <p className="text-[10px] uppercase tracking-widest text-gray-500 px-4 pt-2 shrink-0">Advertisement</p>
         <a
-          href={chosen.ctaUrl}
+          href={ad.ctaUrl}
           target="_blank"
           rel="sponsored noopener noreferrer"
-          onClick={() => navigator.sendBeacon?.('/api/ads/event', new Blob([JSON.stringify({ campaignId: chosen.id, type: 'click' })], { type: 'application/json' }))}
-          className="block p-4 hover:bg-gray-50 transition-colors"
+          onClick={() => report(ad.id, 'click')}
+          className={`flex-1 min-h-0 p-4 pt-2 flex gap-4 hover:bg-gray-50 transition-colors ${banner ? 'flex-col sm:flex-row sm:items-center' : 'flex-col'}`}
         >
-          {chosen.imageUrl && <img src={chosen.imageUrl} alt="" className="w-full h-28 object-cover rounded-xl mb-3" />}
-          <p className="font-bold text-gray-900 text-sm leading-snug">{chosen.title}</p>
-          <p className="text-xs text-gray-500 mt-1 leading-relaxed">{chosen.body}</p>
-          <span className="inline-block mt-3 text-xs font-semibold text-red-600">{chosen.ctaLabel} →</span>
+          {ad.imageUrl && (
+            <img src={ad.imageUrl} alt="" loading="lazy" className={`object-cover rounded-xl shrink-0 ${banner ? 'w-full h-20 sm:w-56 sm:h-full' : 'w-full h-28'}`} />
+          )}
+          <span className="block min-w-0">
+            <span className="block font-bold text-gray-900 text-sm leading-snug line-clamp-2">{ad.title}</span>
+            <span className="block text-xs text-gray-600 mt-1 leading-relaxed line-clamp-3">{ad.body}</span>
+            <span className="inline-block mt-2 text-xs font-semibold text-red-600">{ad.ctaLabel} →</span>
+          </span>
         </a>
       </aside>
     )
   }
 
-  // Placeholder: advertises the space itself
+  const visitors = monthlyVisitors()
   return (
-    <aside className={`rounded-2xl border-2 border-dashed border-red-300 bg-red-50/40 p-5 text-center ${className}`} aria-label="Advertise here">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-red-600">Advertise here</p>
+    <aside className={`${box} border-2 border-dashed border-gray-200 bg-white/60 p-4 flex flex-col items-center justify-center text-center transition-opacity ${ready ? 'opacity-100' : 'opacity-0'}`} aria-label="Advertising space">
+      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Advertising space</p>
       <p className="font-bold text-gray-900 mt-1 text-sm">{config.name}</p>
-      <p className="text-xs text-gray-600 mt-1 leading-relaxed">{config.where}.</p>
-      <div className="grid grid-cols-2 gap-2 mt-3 text-left">
-        <div className="bg-white rounded-lg p-2 border border-gray-100">
-          <p className="text-[10px] text-gray-400 uppercase">Visitors / month</p>
-          <p className="font-black text-gray-900 text-sm">{monthlyVisitors().toLocaleString('en-CA')}+</p>
-        </div>
-        <div className="bg-white rounded-lg p-2 border border-gray-100">
-          <p className="text-[10px] text-gray-400 uppercase">From</p>
-          <p className="font-black text-gray-900 text-sm">{formatCad(config.weeklyCents)}<span className="text-[10px] font-normal text-gray-400">/wk</span></p>
-        </div>
-      </div>
+      <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+        From {formatCad(config.weeklyCents)} a week{visitors > 0 ? `, seen by about ${visitors.toLocaleString('en-CA')} visitors a month` : ''}.
+      </p>
       <Link href="/advertise" className="inline-block mt-3 text-xs font-bold bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-full transition-colors">
-        Reserve this spot
+        Advertise here
       </Link>
     </aside>
   )

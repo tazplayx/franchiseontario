@@ -10,6 +10,10 @@ export function getStripe(): Stripe {
     }
     _stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
       apiVersion: '2026-03-25.dahlia',
+      // Local tests only: points at a stand-in instead of Stripe. Ignored on the live site.
+      ...(process.env.STRIPE_TEST_HOST && process.env.VERCEL_ENV !== 'production'
+        ? { host: process.env.STRIPE_TEST_HOST, port: process.env.STRIPE_TEST_PORT, protocol: 'http' as const }
+        : {}),
     })
   }
   return _stripe
@@ -40,7 +44,7 @@ export const PLANS = {
     priceCAD: 14.99,
     interval: 'week' as const,
     priceId: process.env.STRIPE_PRICE_FEATURE_SPOTLIGHT!,
-    description: 'Rotating weekly homepage feature — maximum visibility',
+    description: 'Featured on the homepage each week',
   },
 } as const
 

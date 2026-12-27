@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { MapPin, Crown, Zap, BarChart2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Franchise } from '@/data/franchises'
+import { ASK, investmentShort, locationsLabel } from '@/data/clean'
 import WishlistButton from './WishlistButton'
 import { toggleCompare, getCompareIds } from './CompareBar'
 
@@ -34,18 +35,6 @@ const CATEGORY_BG: Record<string, string> = {
   'Beauty & Salon':       'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=600&h=240&fit=crop&auto=format',
   'Pet Services':         'https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=600&h=240&fit=crop&auto=format',
   'Travel & Hospitality': 'https://images.unsplash.com/photo-1488085061387-422e29b40080?w=600&h=240&fit=crop&auto=format',
-}
-
-function StarRating({ rating }: { rating: number }) {
-  return (
-    <div className="flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <svg key={i} className={`w-3 h-3 ${i <= Math.round(rating) ? 'text-amber-400' : 'text-gray-200'}`} fill="currentColor" viewBox="0 0 20 20">
-          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-        </svg>
-      ))}
-    </div>
-  )
 }
 
 function TierBadge({ tier }: { tier: Franchise['tier'] }) {
@@ -150,7 +139,7 @@ export default function FranchiseCard({
         )}
 
         {/* Rank badge */}
-        {showRank && (
+        {showRank && franchise.rank < 100 && (
           <div className="absolute bottom-2 left-2.5 w-7 h-7 rounded-full bg-white shadow flex items-center justify-center">
             <span className="rank-number text-xs font-black">#{franchise.rank}</span>
           </div>
@@ -185,9 +174,14 @@ export default function FranchiseCard({
           <span className="text-[10px] font-medium truncate" style={{ color: 'var(--text-muted)' }}>
             {franchise.category}
           </span>
-          {franchise.sourced && (
+          {franchise.isMember && (
+            <span className="ml-auto shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-100">
+              Verified
+            </span>
+          )}
+          {franchise.sourced && !franchise.isMember && (
             <span className="ml-auto shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-100">
-              Sourced
+              Not claimed
             </span>
           )}
         </div>
@@ -205,32 +199,23 @@ export default function FranchiseCard({
           {franchise.tagline}
         </p>
 
-        {/* Rating */}
-        {franchise.rating > 0 && (
-          <div className="flex items-center gap-1.5 mb-3">
-            <StarRating rating={franchise.rating} />
-            <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>{franchise.rating}</span>
-            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>({franchise.reviews.toLocaleString()})</span>
-          </div>
-        )}
-
         {/* Stats — inline with dividers, no boxy backgrounds */}
         <div className="flex items-center gap-0 mb-3 pt-3" style={{ borderTop: '1px solid var(--border-light)' }}>
           <div className="flex-1 text-center">
-            <div className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>{franchise.locations}+</div>
-            <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>Locations</div>
+            <div className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>{locationsLabel(franchise.locations)}</div>
+            <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>In Canada</div>
           </div>
           <div className="w-px self-stretch" style={{ background: 'var(--border-light)' }} />
           <div className="flex-1 text-center">
-            <div className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>Est. {franchise.established}</div>
+            <div className="text-[13px] font-bold" style={{ color: 'var(--text-primary)' }}>{franchise.established || ASK}</div>
             <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>Founded</div>
           </div>
           <div className="w-px self-stretch" style={{ background: 'var(--border-light)' }} />
           <div className="flex-1 text-center">
             <div className="text-[12px] font-bold" style={{ color: 'var(--text-primary)' }}>
-              ${(franchise.financials.investmentMin / 1000).toFixed(0)}K+
+              {investmentShort(franchise)}
             </div>
-            <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>Min. Invest.</div>
+            <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>From</div>
           </div>
         </div>
 
