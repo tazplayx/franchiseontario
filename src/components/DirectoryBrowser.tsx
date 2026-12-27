@@ -153,7 +153,7 @@ export default function DirectoryBrowser({ listings: liveListings }: { listings:
     if (tier !== 'all') list = list.filter((f) => f.tier === tier)
     if (category !== 'all') list = list.filter((f) => f.category === category)
 
-    if (verified) list = list.filter((f) => f.isMember)
+    if (verified) list = list.filter((f) => f.isVerified)
     list = list.filter((f) => inBracket(f.financials.investmentMin, investment))
 
     switch (sort) {

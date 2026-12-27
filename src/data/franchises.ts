@@ -5,7 +5,6 @@ const seedFranchises: Franchise[] = [
     id: 'chucks-roadhouse',
     name: "Chuck's Roadhouse Bar and Grill",
     tagline: 'Get Your Hands Dirty',
-    logoUrl: 'https://logo.clearbit.com/chucksroadhouse.com',
     description:
       "Chuck's Roadhouse Bar and Grill® is Ontario's bold, no-nonsense bar & grill. Premium aged steaks, Just Wings®, Chucktails®, and real value — every day.",
     longDescription:
@@ -95,7 +94,6 @@ const seedFranchises: Franchise[] = [
     id: 'coffee-culture',
     name: 'Coffee Culture Café & Eatery',
     tagline: 'Where Every Cup Tells a Story',
-    logoUrl: 'https://logo.clearbit.com/coffeeculture.ca',
     description:
       'Coffee Culture is a proudly Canadian coffee franchise serving specialty coffees, fresh-baked goods, and wholesome meals in a warm, welcoming environment.',
     longDescription:

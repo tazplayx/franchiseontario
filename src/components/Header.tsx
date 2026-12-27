@@ -81,7 +81,7 @@ export default function Header() {
       className="sticky top-0 z-50 bg-white"
       style={{ borderBottom: '1px solid var(--border)' }}
     >
-      <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-14">
+      <div className="max-w-7xl mx-auto px-6 sm:px-10 xl:px-6">
         <div className="flex items-center justify-between h-[4.5rem]">
 
           {/* Logo */}
@@ -89,12 +89,12 @@ export default function Header() {
             <img
               src="/logo.png"
               alt="FranchiseOntario — Canada's Franchise Hub"
-              className="w-[220px] h-auto max-h-10 object-contain"
+              className="w-[190px] h-auto max-h-10 object-contain"
             />
           </Link>
 
           {/* Desktop Nav — underline hover style */}
-          <nav className="hidden lg:flex items-center">
+          <nav className="hidden xl:flex items-center">
             {navLinks.map((item) => (
               <Link key={item.href} href={item.href} className="nav-link flex items-center gap-1.5">
                 {item.label}
@@ -108,7 +108,7 @@ export default function Header() {
           </nav>
 
           {/* CTA area */}
-          <div className="hidden lg:flex items-center gap-2">
+          <div className="hidden xl:flex items-center gap-2">
             <Link href="/account" aria-label={saved ? `Your saved franchises, ${saved}` : 'Your saved franchises'} className="nav-link relative flex items-center gap-1.5">
               <Heart size={15} style={{ color: saved ? 'var(--rust)' : 'var(--text-muted)' }} />
               {saved > 0 && <span className="text-[11px] font-bold">{saved}</span>}
@@ -200,22 +200,24 @@ export default function Header() {
 
             <Link
               href="/quiz"
-              className="flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold rounded-full transition-all border ml-1"
+              className="flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold rounded-full transition-all border ml-1 whitespace-nowrap"
               style={{ background: 'var(--cream)', color: 'var(--rust-deep)', borderColor: 'var(--gold)' }}
             >
               <Sparkles size={13} style={{ color: 'var(--gold)' }} />
               Fit Quiz
             </Link>
-            <Link href="/register" className="btn-red px-5 py-2.5 text-[13px] ml-1">
-              List Your Franchise
-            </Link>
+            {!adminLoggedIn && !realSession && (
+              <Link href="/register" className="btn-red px-5 py-2.5 text-[13px] ml-1 whitespace-nowrap">
+                List Your Franchise
+              </Link>
+            )}
           </div>
 
           {/* Mobile hamburger */}
           <button
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
-            className="lg:hidden p-2 rounded-lg transition-colors"
+            className="xl:hidden p-2 rounded-lg transition-colors"
             style={{ color: 'var(--text-secondary)' }}
             onClick={() => setMenuOpen(!menuOpen)}
           >
@@ -226,7 +228,7 @@ export default function Header() {
 
       {/* Mobile menu */}
       {menuOpen && (
-        <div className="lg:hidden bg-white border-t px-5 pb-6 pt-4" style={{ borderColor: 'var(--border)' }}>
+        <div className="xl:hidden bg-white border-t px-5 pb-6 pt-4" style={{ borderColor: 'var(--border)' }}>
           <nav className="space-y-0.5 mb-4">
             {[
               { href: '/',          label: 'Home' },
