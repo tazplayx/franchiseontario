@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   alternates: { canonical: BASE },
   openGraph: {
     title: "FranchiseOntario.com — Ontario & Canada's Franchise Directory",
-    description: 'Browse 390+ franchise opportunities across Ontario and Canada. Compare brands, investment ranges, and connect directly with franchisors.',
+    description: 'Browse 390+ franchise opportunities across Ontario and Canada. Compare brands and investment ranges, and send an enquiry for free.',
     url: BASE,
   },
 }
@@ -178,7 +178,7 @@ function ValueProps() {
     { icon: <Target size={28} />, title: 'Ontario-Focused', desc: 'Local Ontario brands and national Canadian concepts in one place.', color: 'var(--rust)', bg: '#fdeee7' },
     { icon: <ShieldCheck size={28} />, title: 'Buyer Protection', desc: 'Arthur Wishart Act compliant. Your FDD rights, explained.', color: 'var(--teal)', bg: '#e0f2f2' },
     { icon: <Sparkles size={28} />, title: 'Free Fit Quiz', desc: 'Answer 5 questions — get matched to the right opportunity instantly.', color: 'var(--rust-dark)', bg: 'var(--cream)' },
-    { icon: <Users size={28} />, title: 'Direct Access', desc: 'Connect with franchisors directly — no middlemen or referral fees.', color: 'var(--sage)', bg: '#e8f2ee' },
+    { icon: <Users size={28} />, title: 'Free Enquiries', desc: 'Buyers never pay. Brands get your enquiry once they have joined.', color: 'var(--sage)', bg: '#e8f2ee' },
   ]
   return (
     <section className="py-20" style={{ background: 'var(--cream)' }}>
@@ -244,7 +244,7 @@ function QuizCTA() {
     { num: '1', text: 'Answer 5 quick questions about your budget and lifestyle' },
     { num: '2', text: 'Our algorithm scores all Ontario franchises against your profile' },
     { num: '3', text: 'Receive your personalized match list — instantly, no email needed' },
-    { num: '4', text: 'Request info directly from matched brands you like' },
+    { num: '4', text: 'Send a free enquiry to the matched brands you like' },
   ]
   return (
     <ParallaxSection
@@ -578,14 +578,14 @@ function EditorialFeature() {
               Coverage.
             </h2>
             <p className="text-base leading-relaxed mb-8" style={{ color: 'var(--text-secondary)' }}>
-              We built FranchiseOntario.com for serious buyers — people ready to invest in a franchise that fits their budget, lifestyle, and Ontario market. No noise, no pay-to-rank manipulation. Just transparent data and direct connections.
+              We built FranchiseOntario.com for serious buyers — people ready to invest in a franchise that fits their budget, lifestyle, and Ontario market. Paid listings appear first and are marked, and enquiries are always free for buyers.
             </p>
             <div className="space-y-4 mb-10">
               {[
                 { title: 'Ontario & Canada-Wide Brands', desc: 'Local Ontario franchises plus the best national Canadian franchise concepts, all in one directory.' },
                 { title: 'Ontario Buyer Protection', desc: 'Every listing is subject to the Arthur Wishart Act. Your FDD rights explained.' },
                 { title: 'Free Franchise Fit Quiz', desc: 'Our algorithm matches you to the right Ontario opportunity in 5 questions.' },
-                { title: 'Direct Connections', desc: 'Contact franchisors directly — no middlemen, no referral fees.' },
+                { title: 'Free Enquiries', desc: 'Enquiring costs buyers nothing. Brands get your enquiry once they have joined.' },
               ].map((item) => (
                 <div key={item.title} className="flex items-start gap-3">
                   <CheckCircle size={18} className="shrink-0 mt-0.5" style={{ color: 'var(--rust)' }} />
