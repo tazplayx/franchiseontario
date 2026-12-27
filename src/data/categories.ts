@@ -89,8 +89,10 @@ export interface Franchise {
   sourceListingUrl?: string;
   /** Regions of Ontario the brand says it is looking to open in. Empty when it has not said. */
   regions?: string[];
-  /** The brand has a verified account here, so it receives its own enquiries. */
+  /** The brand has an account here, so it receives its own enquiries. */
   isMember?: boolean;
+  /** Someone at the brand has confirmed the account by email or through an admin. */
+  isVerified?: boolean;
 }
 
 export const categories: { name: FranchiseCategory; icon: string; color: string; bg: string }[] = [

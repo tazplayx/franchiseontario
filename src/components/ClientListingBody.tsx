@@ -177,7 +177,7 @@ export default function ClientListingBody({ listing: f, related }: { listing: Fr
       {!f.sourced && (
         <div className="border-b border-gray-100 bg-gray-50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 text-xs text-gray-600">
-            {f.isMember
+            {f.isVerified
               ? <><BadgeCheck size={13} className="inline -mt-0.5 mr-1 text-green-600" /><strong>Verified:</strong> the brand runs this page and is responsible for what it says.</>
               : <>The brand hasn&apos;t confirmed these details yet.</>}
             {' '}Always read the Franchise Disclosure Document before you pay anything.

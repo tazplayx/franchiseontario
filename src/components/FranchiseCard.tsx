@@ -174,7 +174,7 @@ export default function FranchiseCard({
           <span className="text-[10px] font-medium truncate" style={{ color: 'var(--text-muted)' }}>
             {franchise.category}
           </span>
-          {franchise.isMember && (
+          {franchise.isVerified && (
             <span className="ml-auto shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-100">
               Verified
             </span>

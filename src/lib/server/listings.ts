@@ -141,22 +141,27 @@ function withoutContacts(f: Franchise): Franchise {
   return { ...f, email: '', phone: '' }
 }
 
-async function publicRows(): Promise<{ rows: ListingRow[]; members: Set<string> }> {
+async function publicRows(): Promise<{ rows: ListingRow[]; members: Set<string>; verified: Set<string> }> {
   try {
     const [rows, accounts] = await Promise.all([
       sbSelectPublic<ListingRow>('listings', `select=${PUBLIC_COLUMNS}&order=submitted_at.desc`),
-      sbSelectPublic<{ franchise_id: string }>('accounts', 'select=franchise_id&status=eq.active'),
+      sbSelectPublic<{ franchise_id: string; verified_at: string | null }>('accounts', 'select=franchise_id,verified_at&status=eq.active'),
     ])
-    return { rows: rows.filter(usable), members: new Set(accounts.map((a) => a.franchise_id)) }
+    return {
+      rows: rows.filter(usable),
+      members: new Set(accounts.map((a) => a.franchise_id)),
+      // Accounts from before email confirmation existed are members, but nobody has checked them
+      verified: new Set(accounts.filter((a) => a.verified_at).map((a) => a.franchise_id)),
+    }
   } catch (err) {
     console.error('[listings] Showing the built-in directory only:', err)
-    return { rows: [], members: new Set() }
+    return { rows: [], members: new Set(), verified: new Set() }
   }
 }
 
 /** Every listing a visitor may see. */
 export async function getAllListings(): Promise<Franchise[]> {
-  const { rows, members } = await publicRows()
+  const { rows, members, verified } = await publicRows()
   const byId = new Map(rows.map((r) => [r.id, r]))
   const out: Franchise[] = []
   for (const f of franchises) {
@@ -165,7 +170,7 @@ export async function getAllListings(): Promise<Franchise[]> {
     else if (row.status === 'approved') out.push(toFranchise(row, f))
   }
   for (const r of rows) if (!seedListing(r.id) && r.status === 'approved') out.push(toFranchise(r))
-  return out.map((f) => (members.has(f.id) ? { ...f, isMember: true } : f))
+  return out.map((f) => (members.has(f.id) ? { ...f, isMember: true, ...(verified.has(f.id) ? { isVerified: true } : {}) } : f))
 }
 
 /** The same list with only what a card, a search or a filter needs, so pages stay light. */
