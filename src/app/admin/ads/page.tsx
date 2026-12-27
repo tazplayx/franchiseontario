@@ -1,71 +1,57 @@
 'use client'
-import { useEffect, useState } from 'react'
+
+import { useState } from 'react'
+import { Act, AdminPage, day, List, Row, Tag, useAdmin } from '@/components/admin/kit'
 import { formatCad } from '@/lib/ad-slots'
 
-interface AdminAds {
-  revenueCents: number
-  liveCount: number
-  slots: { id: string; name: string; capacity: number; live: number }[]
-  campaigns: { id: string; franchise_id: string; account_email: string; slot_id: string; weeks: number; amount_cents: number; status: string; start_at: string | null; end_at: string | null; paid_at: string | null }[]
+interface Ad {
+  id: string; franchise_id: string; account_email: string; slot_id: string; weeks: number; title: string; body: string; cta_url: string; cta_label: string
+  amount_cents: number; status: string; start_at: string | null; end_at: string | null; paid_at: string | null; hasImage: boolean; impressions: number; clicks: number
 }
+interface Data { revenueCents: number; liveCount: number; slots: { id: string; name: string; capacity: number; live: number; on: boolean }[]; campaigns: Ad[] }
 
-/** Admin: advertising revenue, live placements and booking history. Access is enforced by the server. */
-export default function AdminAdsPage() {
-  const [data, setData] = useState<AdminAds | null>(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    fetch('/api/admin/ads', { cache: 'no-store' })
-      .then(async (r) => {
-        const body = await r.json()
-        if (!r.ok) setError(body.error ?? 'Could not load advertising.')
-        else setData(body)
-      })
-      .catch(() => setError('Network error.'))
-  }, [])
-
-  if (error) return <div className="p-8 text-sm text-red-600">{error} <a href="/admin" className="underline">Sign in to admin</a></div>
-  if (!data) return <div className="p-8 text-sm text-gray-400">Loading advertising…</div>
+export default function AdminAds() {
+  const s = useAdmin<Data>('/api/admin/ads')
+  const [sure, setSure] = useState('')
+  const d = s.data
+  const place = (id: string) => d?.slots.find((x) => x.id === id)?.name ?? id
+  const waiting = d?.campaigns.filter((c) => c.status === 'pending_review') ?? []
+  const rest = d?.campaigns.filter((c) => c.status !== 'pending_review') ?? []
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-10">
-      <h1 className="text-2xl font-black text-gray-900 mb-1">Advertising</h1>
-      <p className="text-sm text-gray-400 mb-6">All advertising revenue is collected through Stripe.</p>
-
-      <div className="grid sm:grid-cols-3 gap-4 mb-8">
-        <div className="bg-white rounded-2xl border border-gray-200 p-5"><p className="text-xs text-gray-400 uppercase">Booked revenue</p><p className="text-2xl font-black text-gray-900">{formatCad(data.revenueCents)}</p></div>
-        <div className="bg-white rounded-2xl border border-gray-200 p-5"><p className="text-xs text-gray-400 uppercase">Live advertisements</p><p className="text-2xl font-black text-gray-900">{data.liveCount}</p></div>
-        <div className="bg-white rounded-2xl border border-gray-200 p-5"><p className="text-xs text-gray-400 uppercase">Bookings</p><p className="text-2xl font-black text-gray-900">{data.campaigns.length}</p></div>
-      </div>
-
-      <h2 className="text-sm font-bold text-gray-900 mb-3">Locations</h2>
-      <div className="grid sm:grid-cols-2 gap-3 mb-8">
-        {data.slots.map((s) => (
-          <div key={s.id} className="bg-white rounded-xl border border-gray-200 p-4 flex justify-between text-sm">
-            <span className="font-semibold text-gray-900">{s.name}</span>
-            <span className="text-gray-500">{s.live} / {s.capacity} in use</span>
-          </div>
+    <AdminPage title="Advertising" intro={d ? `${formatCad(d.revenueCents)} booked, ${d.liveCount} showing now` : undefined} state={s}>
+      <h2 className="font-black text-gray-900">Waiting for your approval</h2>
+      <List empty="Nothing to review.">
+        {waiting.map((c) => (
+          <Row key={c.id} title={c.title} lines={[
+            c.body,
+            <span key="l" className="break-all">Button &ldquo;{c.cta_label}&rdquo; goes to {c.cta_url}</span>,
+            `${place(c.slot_id)}, ${c.weeks} week${c.weeks > 1 ? 's' : ''}, ${formatCad(c.amount_cents)} paid ${day(c.paid_at)} by ${c.account_email}`,
+            c.hasImage && <img key="i" src={`/api/ads/image/${encodeURIComponent(c.id)}`} alt="Picture in this ad" className="mt-2 max-h-40 rounded-xl border border-gray-200" />,
+          ]}>
+            <Act look="main" disabled={s.busy === c.id} onClick={() => s.act(c.id, '/api/admin/ads', { id: c.id, action: 'approve' }, 'PATCH', 'Approved. The ad is showing now.')}>Approve</Act>
+            {sure === c.id
+              ? <Act disabled={s.busy === c.id} onClick={() => s.act(c.id, '/api/admin/ads', { id: c.id, action: 'reject' }, 'PATCH', 'Turned down and refunded.')}>Yes, refund {formatCad(c.amount_cents)}</Act>
+              : <Act onClick={() => setSure(c.id)}>Turn down and refund</Act>}
+          </Row>
         ))}
-      </div>
-
-      <h2 className="text-sm font-bold text-gray-900 mb-3">Bookings</h2>
-      <div className="bg-white rounded-2xl border border-gray-200 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-gray-400 uppercase"><tr><th className="p-3">Advertiser</th><th className="p-3">Location</th><th className="p-3">Weeks</th><th className="p-3">Amount</th><th className="p-3">Runs until</th></tr></thead>
-          <tbody>
-            {data.campaigns.map((c) => (
-              <tr key={c.id} className="border-t border-gray-100">
-                <td className="p-3">{c.account_email}</td>
-                <td className="p-3">{data.slots.find((s) => s.id === c.slot_id)?.name ?? c.slot_id}</td>
-                <td className="p-3">{c.weeks}</td>
-                <td className="p-3">{formatCad(c.amount_cents)}</td>
-                <td className="p-3">{c.end_at ? new Date(c.end_at).toLocaleDateString('en-CA') : '—'}</td>
-              </tr>
-            ))}
-            {data.campaigns.length === 0 && <tr><td className="p-3 text-gray-400" colSpan={5}>No paid bookings yet.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      </List>
+      <h2 className="font-black text-gray-900 pt-3">Ad spaces</h2>
+      <List empty="">
+        {(d?.slots ?? []).map((x) => (
+          <Row key={x.id} title={x.name} tags={<Tag tone={x.on ? 'green' : 'gray'}>{x.on ? 'On' : 'Off'}</Tag>} lines={[`${x.live} of ${x.capacity} places in use`]}>
+            <Act disabled={s.busy === x.id} onClick={() => s.act(x.id, '/api/admin/settings', { adSlot: { id: x.id, on: !x.on } }, 'PATCH', x.live && x.on ? 'Turned off. Paid ads in this space are hidden too.' : '')}>Turn {x.on ? 'off' : 'on'}</Act>
+          </Row>
+        ))}
+      </List>
+      <h2 className="font-black text-gray-900 pt-3">Earlier bookings</h2>
+      <List empty="None yet.">
+        {rest.map((c) => {
+          const live = c.status === 'active' && !!c.end_at && Date.parse(c.end_at) > Date.now()
+          return <Row key={c.id} title={c.title} tags={<Tag tone={live ? 'green' : c.status === 'rejected' ? 'red' : 'gray'}>{live ? 'Live' : c.status === 'rejected' ? 'Refunded' : 'Finished'}</Tag>}
+            lines={[`${place(c.slot_id)}, ${formatCad(c.amount_cents)}, ${c.account_email}`, c.start_at && `${day(c.start_at)} to ${day(c.end_at)}: ${c.impressions} views, ${c.clicks} clicks`]} />
+        })}
+      </List>
+    </AdminPage>
   )
 }

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { X, BarChart3 } from 'lucide-react'
-import { franchises, type Franchise } from '@/data/franchises'
+import { listingIndex, type IndexItem } from '@/lib/listing-index'
 
 const COMPARE_KEY = 'fo_compare_v1'
 
@@ -25,6 +25,7 @@ export function clearCompare() {
 
 export default function CompareBar() {
   const [ids, setIds] = useState<string[]>([])
+  const [all, setAll] = useState<IndexItem[]>([])
 
   useEffect(() => {
     const sync = () => setIds(getCompareIds())
@@ -33,9 +34,12 @@ export default function CompareBar() {
     return () => window.removeEventListener('fo_compare_change', sync)
   }, [])
 
-  if (ids.length === 0) return null
+  const any = ids.length > 0
+  useEffect(() => { if (any) listingIndex().then(setAll) }, [any])
 
-  const selected: Franchise[] = ids.map((id) => franchises.find((f) => f.id === id)).filter(Boolean) as Franchise[]
+  if (!any) return null
+
+  const selected = ids.map((id) => all.find((f) => f.id === id)).filter((f): f is IndexItem => !!f)
 
   return (
     <div

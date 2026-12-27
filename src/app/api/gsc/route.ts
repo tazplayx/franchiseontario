@@ -14,6 +14,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createSign } from 'crypto'
+import { requireAdmin } from '@/lib/server/admin'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,6 +57,8 @@ async function getAccessToken(sa: ServiceAccountKey): Promise<string> {
 }
 
 export async function GET(req: NextRequest) {
+  const denied = await requireAdmin(req)
+  if (denied) return denied
   const saKeyRaw = process.env.GOOGLE_SERVICE_ACCOUNT_KEY
   const siteUrl = process.env.GOOGLE_GSC_SITE_URL
 

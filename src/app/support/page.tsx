@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { dbSubmitTicket } from '@/lib/db-client'
+import { send } from '@/components/ui/form'
 import Link from 'next/link'
 import { CheckCircle, Loader2 } from 'lucide-react'
 
@@ -31,30 +31,10 @@ export default function SupportPage() {
     e.preventDefault()
     setLoading(true)
     setError('')
-    try {
-      // Save the ticket to the database so it appears in the admin Tickets page
-      void dbSubmitTicket({ name: form.name, email: form.email, category: form.category, subject: form.subject, message: form.message })
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name,
-          email: form.email,
-          subject: `[${form.category}] ${form.subject}`,
-          message: `Category: ${form.category}\n\n${form.message}`,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok || data.error) {
-        setError(data.error || 'Something went wrong. Please try again.')
-      } else {
-        setSubmitted(true)
-      }
-    } catch {
-      setError('Network error. Please try again.')
-    } finally {
-      setLoading(false)
-    }
+    const r = await send('/api/tickets', form)
+    setLoading(false)
+    if (r.ok) setSubmitted(true)
+    else setError(r.data.error ?? '')
   }
 
   if (submitted) {

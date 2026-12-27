@@ -4,5 +4,10 @@
       "path": "/api/cron/scrape",
       "schedule": "0 3 * * 0"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "directory-leads-and-ads": false
+    }
+  }
 }

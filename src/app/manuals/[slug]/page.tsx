@@ -7,7 +7,7 @@ import {
   ChevronRight, ChevronLeft, Printer, ChevronDown,
 } from 'lucide-react'
 import { MANUALS } from '@/data/manuals/index'
-import { getSession } from '@/lib/leads'
+import { useBrandSession } from '@/lib/brand-session'
 
 export default function ManualPage() {
   const params = useParams()
@@ -16,7 +16,7 @@ export default function ManualPage() {
   const isPrint = searchParams.get('print') === '1'
 
   const manual = MANUALS.find((m) => m.slug === params.slug)
-  const session = typeof window !== 'undefined' ? getSession() : null
+  const session = useBrandSession()
   const tier = session?.tier ?? null
   const isPaid = tier === 'premium' || tier === 'enterprise'
   const [activeSection, setActiveSection] = useState(0)

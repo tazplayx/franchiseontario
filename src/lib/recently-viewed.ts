@@ -1,18 +1,18 @@
 'use client'
-const KEY = 'fo_recently_viewed_v1'
+const KEY = 'fo_recently_viewed_v2'
 const MAX = 8
 
-export function recordView(franchiseId: string) {
-  if (typeof window === 'undefined') return
+export interface RecentItem { id: string; name: string; category: string }
+
+export function getRecent(): RecentItem[] {
   try {
-    const list: string[] = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    const filtered = list.filter((id) => id !== franchiseId)
-    const next = [franchiseId, ...filtered].slice(0, MAX)
-    localStorage.setItem(KEY, JSON.stringify(next))
-  } catch { /* ignore */ }
+    const list = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    return Array.isArray(list) ? list.filter((x) => x?.id && x?.name) : []
+  } catch { return [] }
 }
 
-export function getRecentIds(): string[] {
-  if (typeof window === 'undefined') return []
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') } catch { return [] }
+export function recordView(item: RecentItem) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify([item, ...getRecent().filter((x) => x.id !== item.id)].slice(0, MAX)))
+  } catch { /* private browsing: nothing to remember */ }
 }

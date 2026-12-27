@@ -1,5 +1,5 @@
 import { MetadataRoute } from 'next'
-import { franchises } from '@/data/franchises'
+import { getListingCards } from '@/lib/server/listings'
 import { blogPosts } from '@/data/blog-posts'
 import { ONTARIO_CITIES, INVESTMENT_TIERS } from '@/lib/seo/data'
 import { getAllCategoryParams, getCityCategoryParams } from '@/lib/seo/queries'
@@ -12,7 +12,10 @@ const ontarioCities = [
   'sudbury', 'thunder-bay',
 ]
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 3600
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const franchises = await getListingCards()
   const staticPages = [
     { url: BASE, priority: 1.0, changeFrequency: 'daily' as const },
     { url: `${BASE}/directory`, priority: 0.95, changeFrequency: 'daily' as const },
@@ -25,6 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/pricing`, priority: 0.8, changeFrequency: 'weekly' as const },
     { url: `${BASE}/faq`, priority: 0.75, changeFrequency: 'weekly' as const },
     { url: `${BASE}/register`, priority: 0.7, changeFrequency: 'monthly' as const },
+    { url: `${BASE}/advertise`, priority: 0.6, changeFrequency: 'monthly' as const },
     { url: `${BASE}/support`, priority: 0.6, changeFrequency: 'monthly' as const },
     { url: `${BASE}/privacy`, priority: 0.5, changeFrequency: 'yearly' as const },
     { url: `${BASE}/terms`, priority: 0.5, changeFrequency: 'yearly' as const },

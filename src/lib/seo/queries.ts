@@ -1,4 +1,5 @@
 import { franchises, categories, type Franchise, type FranchiseCategory } from '@/data/franchises'
+import { getListingCards } from '@/lib/server/listings'
 import {
   ONTARIO_CITIES,
   INVESTMENT_TIERS,
@@ -13,10 +14,10 @@ export function getCategoryBySlug(slug: string): FranchiseCategory | null {
   return SLUG_TO_CATEGORY[slug] ?? null
 }
 
-export function getFranchisesByCategory(categorySlug: string): Franchise[] {
+export async function getFranchisesByCategory(categorySlug: string): Promise<Franchise[]> {
   const cat = getCategoryBySlug(categorySlug)
   if (!cat) return []
-  return franchises.filter((f) => f.category === cat)
+  return (await getListingCards()).filter((f) => f.category === cat)
 }
 
 export function getCategorySlug(name: FranchiseCategory): string {
@@ -54,10 +55,10 @@ export function getCityCategoryParams() {
 
 // Franchises for a city×category page are filtered by category only
 // (all listings are Ontario-wide; city gives the page its unique SEO context)
-export function getFranchisesForCityCategory(
+export async function getFranchisesForCityCategory(
   citySlug: string,
   categorySlug: string
-): Franchise[] {
+): Promise<Franchise[]> {
   return getFranchisesByCategory(categorySlug)
 }
 
@@ -66,20 +67,14 @@ export function getTierBySlug(slug: string): InvestmentTier | null {
   return INVESTMENT_TIERS.find((t) => t.slug === slug) ?? null
 }
 
-export function getFranchisesByInvestment(tierSlug: string): Franchise[] {
+export async function getFranchisesByInvestment(tierSlug: string): Promise<Franchise[]> {
   const tier = getTierBySlug(tierSlug)
   if (!tier) return []
-  return franchises.filter((f) => {
+  return (await getListingCards()).filter((f) => {
     const min = f.financials.investmentMin
+    if (!min) return false // figure not published
     if (min < tier.min) return false
     if (tier.max !== null && min > tier.max) return false
     return true
   })
-}
-
-// ── Stat helpers ──────────────────────────────────────────────────────────
-export function formatInvestment(amount: number): string {
-  if (amount >= 1_000_000) return `$${(amount / 1_000_000).toFixed(1)}M`
-  if (amount >= 1_000) return `$${Math.round(amount / 1_000)}K`
-  return `$${amount.toLocaleString()}`
 }

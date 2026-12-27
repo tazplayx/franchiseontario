@@ -1,14 +1,6 @@
-'use client'
-import { useEffect, useState } from 'react'
-import { franchises } from '@/data/franchises'
-import { applyListingStore } from '@/lib/store'
+import { getListingCards } from '@/lib/server/listings'
 
-export function LiveListingCount({ suffix = '+', className }: { suffix?: string; className?: string }) {
-  const [count, setCount] = useState(franchises.length)
-
-  useEffect(() => {
-    setCount(applyListingStore(franchises).length)
-  }, [])
-
-  return <span className={className}>{count}{suffix}</span>
+/** Number of listings a visitor can really open. */
+export async function LiveListingCount({ className }: { className?: string }) {
+  return <span className={className}>{(await getListingCards()).length}</span>
 }

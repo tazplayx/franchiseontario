@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
+import Billboard from '@/components/Billboard'
 import { Clock, ArrowLeft, Tag, ArrowRight } from 'lucide-react'
 import JsonLd from '@/components/JsonLd'
 import ShareButtons from '@/components/ShareButtons'
@@ -180,6 +181,8 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
               ))}
             </div>
           </div>
+
+          <Billboard slot="insights-sidebar" className="mt-10" />
 
           {/* CTA section */}
           <div className="mt-10 bg-gray-50 rounded-2xl p-6 border border-gray-100">

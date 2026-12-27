@@ -1,53 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sbSelect, supabaseConfigured } from '@/lib/supabase-server'
-import { verifyPassword } from '@/lib/password'
-import { FRANCHISOR_COOKIE, FRANCHISOR_SESSION_MS, createFranchisorToken } from '@/lib/franchisor-session'
+import { supabaseConfigured } from '@/lib/supabase-server'
+import { hashPassword, verifyPassword } from '@/lib/password'
+import { getFranchisorAccount } from '@/lib/franchisor-account'
+import { accountByEmail, publicSession, signIn } from '@/lib/server/accounts'
+import { allow } from '@/lib/server/rate-limit'
+import { ipHash, normalEmail } from '@/lib/server/security'
 
 export const dynamic = 'force-dynamic'
 
-interface AccountRow {
-  id: string
-  franchise_id: string
-  franchise_name: string
-  name: string
-  email: string
-  password_hash: string
-  tier: string
-}
+let decoy = ''
 
 export async function POST(req: NextRequest) {
   try {
-    if (!supabaseConfigured()) {
-      return NextResponse.json({ error: 'Login is temporarily unavailable.' }, { status: 503 })
+    if (!supabaseConfigured()) return NextResponse.json({ error: 'Signing in isn\'t available right now.' }, { status: 503 })
+    const body = (await req.json().catch(() => ({}))) as { email?: string; password?: string }
+    const email = normalEmail(body.email)
+    const password = typeof body.password === 'string' ? body.password : ''
+    if (!email || !password || password.length > 200) return NextResponse.json({ error: 'Enter your email and password.' }, { status: 400 })
+    if (!(await allow(`login-ip:${ipHash(req)}`, 30, 15)) || !(await allow(`login:${email}`, 10, 15))) {
+      return NextResponse.json({ error: 'Too many tries. Please wait 15 minutes, or reset your password.' }, { status: 429 })
     }
-    const { email, password } = (await req.json()) as { email?: string; password?: string }
-    if (!email || !password) {
-      return NextResponse.json({ error: 'Email and password required' }, { status: 400 })
+    const account = await accountByEmail(email)
+    // The same amount of work either way, so the answer's speed doesn't show whether the account exists
+    const ok = verifyPassword(password, account?.password_hash ?? (decoy ||= hashPassword('no-such-account')))
+    if (!account || !ok) return NextResponse.json({ error: 'That email and password don\'t match.' }, { status: 401 })
+    if (account.status === 'unverified') {
+      return NextResponse.json({ error: 'Please confirm your email address first. We sent you a link.', unverified: true }, { status: 403 })
     }
-    const rows = await sbSelect<AccountRow>(
-      'accounts',
-      `email=eq.${encodeURIComponent(email.toLowerCase().trim())}&select=*`,
-    )
-    const account = rows[0]
-    if (!account || !verifyPassword(password, account.password_hash)) {
-      return NextResponse.json({ error: 'Incorrect email or password.' }, { status: 401 })
-    }
-    const token = await createFranchisorToken(account.email)
-    if (!token) return NextResponse.json({ error: 'Login is temporarily unavailable.' }, { status: 503 })
-    const res = NextResponse.json({
-      ok: true,
-      session: {
-        franchiseId: account.franchise_id,
-        franchiseName: account.franchise_name,
-        email: account.email,
-        name: account.name,
-        tier: account.tier,
-      },
-    })
-    res.cookies.set(FRANCHISOR_COOKIE, token, { httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: FRANCHISOR_SESSION_MS / 1000 })
+    const res = NextResponse.json({ ok: true, session: publicSession(account) })
+    if (!(await signIn(res, account.email))) return NextResponse.json({ error: 'Signing in isn\'t available right now.' }, { status: 503 })
     return res
   } catch (err) {
-    console.error('[login] Error:', err)
-    return NextResponse.json({ error: 'Login failed. Please try again.' }, { status: 500 })
+    console.error('[login]', err)
+    return NextResponse.json({ error: 'We couldn\'t sign you in. Please try again.' }, { status: 500 })
+  }
+}
+
+/** Who is signed in, straight from the database. */
+export async function GET(req: NextRequest) {
+  try {
+    const account = await getFranchisorAccount(req)
+    return NextResponse.json({ session: account ? publicSession(account) : null })
+  } catch (err) {
+    console.error('[login GET]', err)
+    return NextResponse.json({ error: 'We couldn\'t load your account.' }, { status: 500 })
   }
 }

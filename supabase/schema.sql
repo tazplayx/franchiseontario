@@ -149,3 +149,6 @@ create table if not exists public.ad_events (
 );
 alter table public.ad_events enable row level security;
 create index if not exists idx_ad_events_campaign on public.ad_events(campaign_id);
+
+-- ── Next ────────────────────────────────────────────────────────────────
+-- A new database also needs supabase/migrations/20261227_directory.sql, run after this file.

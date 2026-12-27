@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getStripe } from '@/lib/stripe'
 import { sbSelect, sbUpdate, supabaseConfigured } from '@/lib/supabase-server'
-import { getFranchisorAccount, includesLeadAccess, LEAD_PRICE_CENTS } from '@/lib/franchisor-account'
+import { getActiveAccount, includesLeadAccess, LEAD_PRICE_CENTS } from '@/lib/franchisor-account'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     if (!supabaseConfigured()) return NextResponse.json({ error: 'Database not configured' }, { status: 500 })
-    const account = await getFranchisorAccount(req)
+    const account = await getActiveAccount(req)
     if (!account) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 })
     const { id } = await params
 
@@ -33,19 +33,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const base = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://www.franchiseontario.com'
     const session = await getStripe().checkout.sessions.create({
       mode: 'payment',
+      payment_method_types: ['card'],
       customer_email: account.email,
       line_items: [{
         quantity: 1,
         price_data: {
           currency: 'cad',
           unit_amount: LEAD_PRICE_CENTS,
-          product_data: { name: `Franchise lead contact${lead.city ? ` — ${lead.city}` : ''}`, description: `Contact details for one inquiry (budget: ${lead.investment_budget ?? 'not stated'})` },
+          product_data: { name: `Franchise enquiry${lead.city ? `, ${lead.city}` : ''}`, description: `Contact details for one enquiry (budget: ${lead.investment_budget ?? 'not stated'})` },
         },
       }],
       automatic_tax: { enabled: process.env.STRIPE_TAX_ENABLED === 'true' },
       metadata: { kind: 'lead_unlock', leadId: lead.id, email: account.email, franchiseId: account.franchise_id },
-      success_url: `${base}/dashboard?lead_unlocked=${encodeURIComponent(lead.id)}`,
-      cancel_url: `${base}/dashboard?lead_cancelled=1`,
+      success_url: `${base}/dashboard?tab=leads&lead_unlocked=${encodeURIComponent(lead.id)}`,
+      cancel_url: `${base}/dashboard?tab=leads&lead_cancelled=1`,
     })
     return NextResponse.json({ url: session.url })
   } catch (err) {

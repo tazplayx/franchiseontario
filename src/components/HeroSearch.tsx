@@ -2,13 +2,13 @@
 import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, ArrowRight } from 'lucide-react'
-import { franchises, categories } from '@/data/franchises'
-import type { Franchise } from '@/data/franchises'
-import { applyListingStore } from '@/lib/store'
+import { categories } from '@/data/categories'
+import { listingIndex, type IndexItem } from '@/lib/listing-index'
 
 export default function HeroSearch() {
   const [query, setQuery] = useState('')
-  const [brandResults, setBrandResults] = useState<Franchise[]>([])
+  const [brandResults, setBrandResults] = useState<IndexItem[]>([])
+  const [all, setAll] = useState<IndexItem[]>([])
   const [categoryResults, setCategoryResults] = useState<typeof categories>([])
   const [open, setOpen] = useState(false)
   const router = useRouter()
@@ -24,11 +24,8 @@ export default function HeroSearch() {
       return
     }
 
-    // Apply any admin overrides / removals before searching
-    const live = applyListingStore(franchises)
-
     // Brand matches: name, tagline, city
-    const matchedBrands = live
+    const matchedBrands = all
       .filter(
         (f) =>
           f.name.toLowerCase().includes(q) ||
@@ -45,7 +42,7 @@ export default function HeroSearch() {
     setBrandResults(matchedBrands)
     setCategoryResults(matchedCategories)
     setOpen(matchedBrands.length > 0 || matchedCategories.length > 0)
-  }, [query])
+  }, [query, all])
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -91,7 +88,7 @@ export default function HeroSearch() {
             if (e.key === 'Enter') goSearch()
             if (e.key === 'Escape') setOpen(false)
           }}
-          onFocus={() => (brandResults.length > 0 || categoryResults.length > 0) && setOpen(true)}
+          onFocus={() => { listingIndex().then(setAll); if (brandResults.length > 0 || categoryResults.length > 0) setOpen(true) }}
           placeholder="Search franchises, categories, or brands..."
           className="flex-1 px-4 py-4 text-sm text-gray-700 outline-none bg-transparent"
           autoComplete="off"

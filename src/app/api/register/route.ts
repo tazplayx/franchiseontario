@@ -1,106 +1,94 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sbSelect, sbInsert, supabaseConfigured } from '@/lib/supabase-server'
+import { sbDelete, sbInsert, sbSelect, sbUpdate, supabaseConfigured } from '@/lib/supabase-server'
 import { hashPassword } from '@/lib/password'
-import { FRANCHISOR_COOKIE, FRANCHISOR_SESSION_MS, createFranchisorToken } from '@/lib/franchisor-session'
+import { accountByEmail, domainMatches, MIN_PASSWORD, sendConfirmEmail } from '@/lib/server/accounts'
+import { getListing, getListingRow, listingPatch, type ListingRow } from '@/lib/server/listings'
+import { allow } from '@/lib/server/rate-limit'
+import { ipHash, line, newId, normalEmail, text } from '@/lib/server/security'
 
 export const dynamic = 'force-dynamic'
 
-function slugify(s: string): string {
-  return s.toLowerCase().trim()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-}
+const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9\s-]/g, '').trim().replace(/[\s-]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)
 
-interface Body {
-  franchiseId?: string // set when claiming an existing listing so the id stays linked
-  franchiseName: string
-  category?: string
-  contactName: string
-  title?: string
-  email: string
-  phone?: string
-  password: string
-  website?: string
-  established?: number
-  locations?: number
-  description?: string
-  logoUrl?: string
-  mediaImages?: string[]
-  videoUrl?: string
-  plan?: string // Basic | Premium | Enterprise
-}
-
+/**
+ * Creates a brand account, for a new franchise or to claim a listed one (franchiseId).
+ * Nothing is unlocked here: the email address is confirmed first, and a claim is checked after that.
+ */
 export async function POST(req: NextRequest) {
+  const fail = (error: string, status: number, more = {}) => NextResponse.json({ error, ...more }, { status })
   try {
-    if (!supabaseConfigured()) {
-      return NextResponse.json({ error: 'Registration is temporarily unavailable.' }, { status: 503 })
+    if (!supabaseConfigured()) return fail('Sign-up isn\'t available right now. Please try again later.', 503)
+    const b = (await req.json().catch(() => null)) as Record<string, unknown> | null
+    if (!b) return fail('Please fill in the form again.', 400)
+    const email = normalEmail(b.email)
+    const name = line(b.contactName, 100)
+    const password = typeof b.password === 'string' ? b.password : ''
+    if (!name) return fail('Please enter your name.', 400)
+    if (!email) return fail('Please enter a valid email address.', 400)
+    if (password.length < MIN_PASSWORD || password.length > 200) return fail(`Your password needs at least ${MIN_PASSWORD} characters.`, 400)
+    if (!(await allow(`register:${ipHash(req)}`, 10, 60))) return fail('Too many sign-ups from this connection. Please try again in an hour.', 429)
+
+    const existing = await accountByEmail(email)
+    if (existing && existing.status !== 'unverified') return fail('An account with this email already exists. Please sign in.', 409)
+
+    const claimId = line(b.franchiseId, 120)
+    const claimed = claimId ? await getListing(claimId) : null
+    if (claimId && !claimed) return fail('We couldn\'t find that listing.', 404)
+
+    let franchiseId = claimed?.id ?? ''
+    const franchiseName = claimed?.name ?? line(b.franchiseName, 120)
+    if (!claimed) {
+      const slug = slugify(franchiseName)
+      if (slug.length < 2) return fail('Please enter your franchise name.', 400)
+      if (await getListing(slug)) return fail(`${franchiseName} is already listed. Claim the page instead, so you keep its enquiries.`, 409, { claimUrl: `/claim/${slug}` })
+      // Someone else's unfinished sign-up may hold the short address
+      const taken = await getListingRow(slug)
+      const own = taken && existing && existing.franchise_id === slug
+      franchiseId = taken && !own ? `${slug}-${newId('x').slice(-5).toLowerCase()}` : slug
     }
-    const b = (await req.json()) as Body
-    if (!b.franchiseName || !b.email || !b.password || !b.contactName) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+
+    // An unfinished sign-up with this address is replaced. Its old link stops working, because the password changed.
+    if (existing) {
+      await sbDelete('accounts', `id=eq.${encodeURIComponent(existing.id)}&status=eq.unverified`)
+      await sbDelete('claims', `claimant_email=eq.${encodeURIComponent(email)}&status=eq.unconfirmed`)
+      if (existing.franchise_id !== franchiseId) {
+        await sbDelete('listings', `id=eq.${encodeURIComponent(existing.franchise_id)}&status=eq.unconfirmed&email=eq.${encodeURIComponent(email)}`)
+      }
     }
 
-    const email = b.email.toLowerCase().trim()
+    const now = new Date().toISOString()
+    const account = {
+      id: newId('fa'), franchise_id: franchiseId, franchise_name: franchiseName, name, email,
+      title: line(b.title, 100), password_hash: hashPassword(password),
+      tier: 'basic', // paid plans are switched on only by a confirmed payment
+      status: 'unverified', registered_at: now,
+    }
+    await sbInsert('accounts', account)
 
-    // Reject duplicate account
-    const existing = await sbSelect('accounts', `email=eq.${encodeURIComponent(email)}&select=id`)
-    if (existing.length > 0) {
-      return NextResponse.json({ error: 'An account with this email already exists. Please sign in.' }, { status: 409 })
+    if (claimed) {
+      await sbInsert('claims', {
+        id: newId('claim'), franchise_id: franchiseId, franchise_name: franchiseName,
+        claimant_name: name, claimant_email: email, claimant_title: account.title,
+        message: text(b.message, 2000), domain_match: domainMatches(email, claimed.website),
+        source_listing_url: claimed.sourceListingUrl ?? '', source_site: claimed.sourceSite ?? '',
+        status: 'unconfirmed', submitted_at: now,
+      })
+    } else {
+      const blank = { id: franchiseId, extra: null, media_images: [] } as unknown as ListingRow
+      const row = {
+        name: franchiseName, plan: 'Basic', tier: 'basic', email, contact_name: name, city: '',
+        ...listingPatch({ ...b, longDescription: b.description }, blank),
+        status: 'unconfirmed', submitted_at: now,
+      }
+      const mine = await sbSelect('listings', `id=eq.${encodeURIComponent(franchiseId)}&select=id`)
+      if (mine.length) await sbUpdate('listings', `id=eq.${encodeURIComponent(franchiseId)}`, row)
+      else await sbInsert('listings', { id: franchiseId, ...row })
     }
 
-    const franchiseId = b.franchiseId ? slugify(b.franchiseId) || slugify(b.franchiseName) : slugify(b.franchiseName)
-    const plan = b.plan ?? 'Basic'
-    const tier = plan.toLowerCase() as 'basic' | 'premium' | 'enterprise'
-
-    // Create account (paid tier is NOT granted here — only after Stripe
-    // confirms payment via the webhook / subscription-status verification).
-    await sbInsert('accounts', {
-      id: `fa-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      franchise_id: franchiseId,
-      franchise_name: b.franchiseName,
-      name: b.contactName,
-      email,
-      title: b.title ?? '',
-      password_hash: hashPassword(b.password),
-      tier: 'basic',
-      registered_at: new Date().toISOString(),
-    })
-
-    // Create the pending listing for admin review — but never overwrite an existing listing
-    // (e.g. a live approved listing being claimed)
-    const existingListing = await sbSelect('listings', `id=eq.${encodeURIComponent(franchiseId)}&select=id`)
-    if (existingListing.length === 0) await sbInsert('listings', {
-      id: franchiseId,
-      name: b.franchiseName,
-      category: b.category ?? '',
-      plan,
-      // Paid tiers are only applied by the verified Stripe webhook, never at sign-up
-      tier: 'basic',
-      email,
-      contact_name: b.contactName,
-      phone: b.phone ?? '',
-      website: b.website ?? '',
-      city: '',
-      description: b.description ?? '',
-      long_description: b.description ?? '',
-      locations: b.locations ?? 0,
-      established: b.established ?? new Date().getFullYear(),
-      logo_url: b.logoUrl ?? '',
-      media_images: b.mediaImages ?? [],
-      video_url: b.videoUrl ?? '',
-      // Listings go live automatically; set AUTO_APPROVE_LISTINGS=false to route them to the admin queue instead
-      status: process.env.AUTO_APPROVE_LISTINGS === 'false' ? 'pending' : 'approved',
-      submitted_at: new Date().toISOString(),
-    })
-
-    const token = await createFranchisorToken(email)
-    const res = NextResponse.json({ ok: true, franchiseId, email, franchiseName: b.franchiseName, name: b.contactName, tier: 'basic' })
-    if (token) res.cookies.set(FRANCHISOR_COOKIE, token, { httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: FRANCHISOR_SESSION_MS / 1000 })
-    return res
+    const mail = await sendConfirmEmail(account)
+    return NextResponse.json({ ok: true, email, emailSent: mail.sent })
   } catch (err) {
-    console.error('[register] Error:', err)
-    return NextResponse.json({ error: 'Registration failed. Please try again.' }, { status: 500 })
+    console.error('[register]', err)
+    return fail('We couldn\'t create your account. Please try again.', 500)
   }
 }

@@ -5,11 +5,11 @@ import {
   Newspaper, BarChart3, MapPin, Users, Sparkles, CheckCircle, Leaf,
   ShieldCheck, Target, DollarSign,
 } from 'lucide-react'
-import { franchises, categories, getTopRanked } from '@/data/franchises'
+import { categories } from '@/data/franchises'
 import { tickerItems, newsArticles } from '@/data/news'
 import { INVESTMENT_TIERS } from '@/lib/seo/data'
 import { getCategorySlug } from '@/lib/seo/queries'
-import FranchiseCard from '@/components/FranchiseCard'
+import { getListingCards } from '@/lib/server/listings'
 import JsonLd from '@/components/JsonLd'
 import HeroSearch from '@/components/HeroSearch'
 import { ClientFeaturedSpotlight, ClientTopRanked } from '@/components/ClientHomepageSections'
@@ -24,11 +24,11 @@ const BASE = 'https://www.franchiseontario.com'
 export const metadata: Metadata = {
   title: "Ontario's #1 Franchise Directory — Canadian Franchise Opportunities",
   description:
-    "FranchiseOntario.com — Ontario's leading franchise discovery platform. Browse 300+ Canadian franchise opportunities. Compare investment ranges, royalties, and brand details. Free to list. Trusted by top Canadian and Ontario franchise brands.",
+    "FranchiseOntario.com — Ontario's leading franchise discovery platform. Browse 390+ Canadian franchise opportunities. Compare investment ranges, royalties, and brand details. Free to list. Trusted by top Canadian and Ontario franchise brands.",
   alternates: { canonical: BASE },
   openGraph: {
     title: "FranchiseOntario.com — Ontario & Canada's Franchise Directory",
-    description: 'Browse 300+ franchise opportunities across Ontario and Canada. Compare brands, investment ranges, and connect directly with franchisors.',
+    description: 'Browse 390+ franchise opportunities across Ontario and Canada. Compare brands, investment ranges, and connect directly with franchisors.',
     url: BASE,
   },
 }
@@ -112,8 +112,8 @@ function Hero() {
               {[
                 { value: <LiveListingCount />, label: 'Listings' },
                 { value: String(categoryCount), label: 'Categories' },
-                { value: '2,500+', label: 'Monthly Visitors' },
-                { value: '$2B+', label: 'In Opportunities' },
+                { value: '9', label: 'Ontario Regions' },
+                { value: 'Free', label: 'For Buyers' },
               ].map((stat) => (
                 <div key={stat.label} className="border-l-2 pl-3" style={{ borderColor: 'var(--gold)' }}>
                   <div className="text-2xl font-bold leading-none" style={{ color: 'var(--rust-deep)', fontFamily: 'Bricolage Grotesque, system-ui, sans-serif' }}>{stat.value}</div>
@@ -148,9 +148,9 @@ function StatsBar() {
   const stats = [
     { value: <LiveListingCount />, label: 'Franchise Listings' },
     { value: `${categories.length}`, label: 'Industry Categories' },
-    { value: '2,500+', label: 'Monthly Buyers' },
-    { value: '$2B+', label: 'In Opportunities' },
-    { value: '100%', label: 'Free to Browse' },
+    { value: '9', label: 'Ontario Regions' },
+    { value: '$0', label: 'Cost to Buyers' },
+    { value: '24/7', label: 'Online Enquiries' },
   ]
   return (
     <div className="relative z-10" style={{ marginTop: '-1px' }}>
@@ -646,12 +646,15 @@ function CTABanner() {
 }
 
 /* ── Page ────────────────────────────────────────────────────── */
-export default function HomePage() {
+export const revalidate = 300
+
+export default async function HomePage() {
+  const franchises = (await getListingCards()).sort((a, b) => a.rank - b.rank)
   const itemListSchema = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: 'Top Ontario Franchise Opportunities',
-    description: 'The top-ranked franchise brands available for investment in Ontario, Canada',
+    description: 'Franchise brands listed for Ontario buyers',
     url: `${BASE}/directory`,
     numberOfItems: franchises.length,
     itemListElement: franchises.map((f, i) => ({

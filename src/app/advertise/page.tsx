@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AD_SLOTS, formatCad, monthlyVisitors } from '@/lib/ad-slots'
+import { getPublicAdSlots } from '@/lib/server/settings'
 
 export const metadata: Metadata = {
   title: 'Advertise on FranchiseOntario.com',
@@ -8,8 +9,12 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://www.franchiseontario.com/advertise' },
 }
 
-export default function AdvertisePage() {
-  const visitors = monthlyVisitors().toLocaleString('en-CA')
+export const revalidate = 300
+
+export default async function AdvertisePage() {
+  const visitors = monthlyVisitors()
+  const on = await getPublicAdSlots()
+  const slots = AD_SLOTS.filter((s) => on[s.id] !== false)
   return (
     <div className="min-h-screen bg-gray-50">
       <section className="bg-white border-b border-gray-200">
@@ -19,16 +24,18 @@ export default function AdvertisePage() {
             Reach people who are ready to buy a franchise
           </h1>
           <p className="text-gray-600 max-w-2xl leading-relaxed">
-            FranchiseOntario.com is Ontario's franchise directory. Our visitors are researching, comparing and choosing
-            franchises right now, which makes them among the most motivated buyers you can reach.
+            FranchiseOntario.com is Ontario's franchise directory. Your ad sits beside the listings and guides people use
+            to compare franchises, and it is always marked as an advertisement.
           </p>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-8 max-w-2xl">
+            {visitors > 0 && (
+              <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                <p className="text-2xl font-black text-gray-900">{visitors.toLocaleString('en-CA')}+</p>
+                <p className="text-xs text-gray-500 mt-1">visitors every month</p>
+              </div>
+            )}
             <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-              <p className="text-2xl font-black text-gray-900">{visitors}+</p>
-              <p className="text-xs text-gray-500 mt-1">visitors every month</p>
-            </div>
-            <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-              <p className="text-2xl font-black text-gray-900">{AD_SLOTS.length}</p>
+              <p className="text-2xl font-black text-gray-900">{slots.length}</p>
               <p className="text-xs text-gray-500 mt-1">billboard locations</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
@@ -42,7 +49,7 @@ export default function AdvertisePage() {
       <section className="max-w-5xl mx-auto px-4 py-12">
         <h2 className="text-xl font-black text-gray-900 mb-6">Billboard locations</h2>
         <div className="grid md:grid-cols-2 gap-5">
-          {AD_SLOTS.map((slot) => (
+          {slots.map((slot) => (
             <div key={slot.id} className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -63,10 +70,10 @@ export default function AdvertisePage() {
         <div className="mt-10 bg-gray-900 rounded-2xl p-7 text-white">
           <h3 className="font-bold text-lg mb-2">How it works</h3>
           <ol className="text-sm text-gray-300 space-y-2 list-decimal pl-5">
-            <li>Create a free franchisor account (you can also use your existing listing account).</li>
-            <li>Choose a location, duration and write your advertisement.</li>
-            <li>Pay securely by card through Stripe. Taxes are calculated at checkout.</li>
-            <li>Your advertisement goes live straight away and runs for the period you booked.</li>
+            <li>Sign in with your franchise account, or create one with a free listing.</li>
+            <li>Choose a location and dates, write your ad and add a picture.</li>
+            <li>Pay by card through Stripe. You see the full total, with any tax, before you pay.</li>
+            <li>We check every ad before it runs. Your weeks start on the day we approve it, and if we can't run it you get a full refund.</li>
           </ol>
           <div className="flex flex-wrap gap-3 mt-6">
             <Link href="/dashboard/login" className="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold">Sign in to book</Link>

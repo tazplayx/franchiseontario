@@ -2,18 +2,13 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Clock } from 'lucide-react'
-import { franchises, type Franchise } from '@/data/franchises'
-import { getRecentIds } from '@/lib/recently-viewed'
+import { getRecent, type RecentItem } from '@/lib/recently-viewed'
 
 export default function RecentlyViewed({ excludeId }: { excludeId?: string }) {
-  const [items, setItems] = useState<Franchise[]>([])
+  const [items, setItems] = useState<RecentItem[]>([])
 
   useEffect(() => {
-    const ids = getRecentIds().filter((id) => id !== excludeId)
-    const matched = ids
-      .map((id) => franchises.find((f) => f.id === id))
-      .filter(Boolean) as Franchise[]
-    setItems(matched.slice(0, 6))
+    setItems(getRecent().filter((x) => x.id !== excludeId).slice(0, 6))
   }, [excludeId])
 
   if (items.length === 0) return null

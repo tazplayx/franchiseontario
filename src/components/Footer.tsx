@@ -6,17 +6,18 @@ import { useState } from 'react'
 
 function NewsletterInline() {
   const [email, setEmail] = useState('')
-  const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle')
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!email) return
     setStatus('loading')
-    await fetch('/api/newsletter', {
+    const res = await fetch('/api/newsletter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, source: 'footer' }),
-    }).catch(() => {})
+    }).catch(() => null)
+    if (!res?.ok) { setStatus('error'); return }
     setStatus('done')
   }
 
@@ -48,6 +49,7 @@ function NewsletterInline() {
           </button>
         </form>
       )}
+      {status === 'error' && <p role="alert" className="text-xs text-amber-200 mt-2">That didn&apos;t work. Please check the address and try again.</p>}
     </div>
   )
 }
